@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>English Practice — 個人英文練習</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #fffdf8;
+    --ink: #2b2b2b;
+    --muted: #7a756c;
+    --accent: #c4602f;
+    --accent-soft: #e8d9cb;
+    --line: #e3ddd2;
+    --ok: #3a7d44;
+    --bad: #c0392b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+  }
+  header {
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 10;
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  header .gear { background: none; border: none; font-size: 22px; cursor: pointer; padding: 4px 8px; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px 14px 90px; }
+
+  /* Tabs */
+  nav.tabs {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    display: flex;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    z-index: 10;
+  }
+  nav.tabs button {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 10px 4px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  nav.tabs button .ic { font-size: 20px; }
+  nav.tabs button.active { color: var(--accent); font-weight: 700; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 15px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--ink);
+  }
+  textarea { resize: vertical; min-height: 48px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .field { margin-bottom: 12px; }
+
+  button.btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 16px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.btn:active { transform: translateY(1px); }
+  button.btn.ghost { background: var(--accent-soft); color: var(--accent); }
+  button.btn.small { padding: 7px 11px; font-size: 13px; }
+  button.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .toolbar .spacer { flex: 1; }
+
+  .article { font-size: 17px; line-height: 1.9; white-space: pre-wrap; }
+  .article .w { cursor: pointer; border-radius: 3px; }
+  .article .w:hover { background: var(--accent-soft); }
+  .article .spoken { background: #ffe7a0; }
+
+  .muted { color: var(--muted); font-size: 13px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0; }
+  .err { color: var(--bad); font-size: 14px; }
+
+  /* Chat */
+  #chatLog { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+  .bubble { max-width: 85%; padding: 10px 13px; border-radius: 14px; font-size: 15px; white-space: pre-wrap; }
+  .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble.ai { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .bubble .play { cursor: pointer; font-size: 13px; opacity: .7; margin-top: 4px; display: inline-block; }
+  .bubble .corr { margin-top: 6px; font-size: 13px; color: var(--accent); border-top: 1px dashed var(--accent-soft); padding-top: 5px; }
+
+  .speed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .speed input[type=range] { width: 100px; }
+
+  /* Pronunciation diff */
+  .diff span.good { color: var(--ok); }
+  .diff span.miss { color: var(--bad); text-decoration: underline; }
+  .score { font-size: 28px; font-weight: 800; }
+
+  /* Modal */
+  .modal-bg {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.4);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--card); border-radius: var(--radius); padding: 18px; max-width: 440px; width: 100%; }
+  .modal h2 { margin: 0 0 12px; font-size: 17px; }
+
+  .mic.recording { background: var(--bad); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+
+  .pill { display:inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+
+  /* Translation bottom sheet */
+  #transSheet {
+    position: fixed; left: 0; right: 0; bottom: 56px;
+    max-width: 760px; margin: 0 auto;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 20px rgba(0,0,0,.14);
+    padding: 12px 16px 16px;
+    transform: translateY(130%);
+    transition: transform .22s ease;
+    z-index: 30;
+    max-height: 55vh; overflow-y: auto;
+  }
+  #transSheet.open { transform: translateY(0); }
+  #transSheet .ts-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  #transSheet .ts-term { font-size: 17px; font-weight: 700; color: var(--accent); word-break: break-word; }
+  #transSheet .ts-body { font-size: 15px; line-height: 1.7; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎧 English Practice</h1>
+  <button class="gear" id="openSettings" title="設定">⚙️</button>
+</header>
+
+<main>
+  <!-- READING -->
+  <section class="view active" id="view-read">
+    <div class="card">
+      <div class="field">
+        <label>文章來源 Source</label>
+        <select id="readSource">
+          <option value="ai">✨ AI 生成（依主題/難度客製）</option>
+          <option value="wiki-simple">📘 Wikipedia 簡易英文（適合初中級）</option>
+          <option value="wiki-en">📗 Wikipedia 標準英文</option>
+          <option value="news">📰 新聞 RSS（真實時事）</option>
+        </select>
+      </div>
+
+      <!-- AI 生成 -->
+      <div id="src-ai">
+        <div class="field">
+          <label>主題 Topic</label>
+          <input id="topic" placeholder="例如：travel, technology, daily life..." />
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>難度 Level</label>
+            <select id="readLevel">
+              <option value="A2">A2 初級</option>
+              <option value="B1" selected>B1 中級</option>
+              <option value="B2">B2 中高級</option>
+              <option value="C1">C1 高級</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>長度 Length</label>
+            <select id="readLen">
+              <option value="80">短 (~80 字)</option>
+              <option value="150" selected>中 (~150 字)</option>
+              <option value="250">長 (~250 字)</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn" id="genArticle">✨ 生成文章</button>
+      </div>
+
+      <!-- Wikipedia -->
+      <div id="src-wiki" style="display:none">
+        <div class="field">
+          <label>關鍵字 Keyword（留空＝隨機一篇）</label>
+          <input id="wikiTerm" placeholder="例如：coffee, Taiwan, climate change..." />
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="getWiki">📥 取得文章</button>
+          <button class="btn ghost small" id="randWiki">🎲 隨機一篇</button>
+        </div>
+      </div>
+
+      <!-- 新聞 RSS -->
+      <div id="src-news" style="display:none">
+        <div class="field">
+          <label>新聞來源 Feed</label>
+          <select id="newsFeed">
+            <option value="http://feeds.bbci.co.uk/news/world/rss.xml">BBC News — World</option>
+            <option value="http://feeds.bbci.co.uk/news/health/rss.xml">BBC — Health</option>
+            <option value="https://feeds.npr.org/1001/rss.xml">NPR — News</option>
+            <option value="https://www.sciencedaily.com/rss/top/science.xml">ScienceDaily — Top Science</option>
+            <option value="https://feeds.bbci.co.uk/news/technology/rss.xml">BBC — Technology</option>
+          </select>
+        </div>
+        <button class="btn" id="getNews">📰 載入新聞清單</button>
+        <div id="newsList" style="margin-top:10px"></div>
+      </div>
+
+      <div class="hint" id="readHint"></div>
+    </div>
+
+    <div class="card" id="articleCard" style="display:none">
+      <div class="article" id="articleText"></div>
+      <div class="toolbar">
+        <button class="btn ghost small" id="playArticle">🔊 從頭唸</button>
+        <button class="btn ghost small" id="stopArticle">⏹ 停止</button>
+        <div class="speed">
+          速度 <input type="range" id="readSpeed" min="0.5" max="1.3" step="0.05" value="0.9" />
+        </div>
+        <div class="spacer"></div>
+        <button class="btn ghost small" id="genQuestions">🤔 出題</button>
+      </div>
+      <div class="hint">💡 <b>點</b>單字＝聽發音；用手指或滑鼠<b>劃過</b>不懂的字詞＝即時翻譯解釋。</div>
+      <div id="questionsBox" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- CONVERSATION -->
+  <section class="view" id="view-chat">
+    <div class="card">
+      <div class="row">
+        <div class="field">
+          <label>對話程度 Level</label>
+          <select id="chatLevel">
+            <option value="A2">A2 初級</option>
+            <option value="B1" selected>B1 中級</option>
+            <option value="B2">B2 中高級</option>
+            <option value="C1">C1 高級</option>
+          </select>
+        </div>
+        <div class="field" style="display:flex;align-items:flex-end">
+          <button class="btn ghost small" id="resetChat" style="width:100%">🔄 新對話</button>
+        </div>
+      </div>
+      <div class="muted">和 AI 用英文聊天。AI 會配合你的程度，並溫和糾正錯誤。回覆會自動唸出來。</div>
+    </div>
+
+    <div id="chatLog"></div>
+
+    <div class="card" style="position:sticky;bottom:64px">
+      <textarea id="chatInput" placeholder="用英文輸入，或按 🎤 用講的..." rows="2"></textarea>
+      <div class="toolbar">
+        <button class="btn ghost small mic" id="chatMic">🎤 說話</button>
+        <label class="speed" style="margin:0"><input type="checkbox" id="autoSpeak" checked /> 自動唸回覆</label>
+        <div class="spacer"></div>
+        <button class="btn" id="sendChat">送出 ➤</button>
+      </div>
+      <div class="err" id="chatErr"></div>
+    </div>
+  </section>
+
+  <!-- PRONUNCIATION -->
+  <section class="view" id="view-speak">
+    <div class="card">
+      <label>練習句子 Sentence</label>
+      <textarea id="targetSentence" rows="2" placeholder="輸入要練的句子，或按下方「換一句」讓 AI 出題"></textarea>
+      <div class="toolbar">
+        <button class="btn ghost small" id="newSentence">🎲 換一句</button>
+        <select id="speakLevel" style="max-width:140px">
+          <option value="A2">A2</option>
+          <option value="B1" selected>B1</option>
+          <option value="B2">B2</option>
+          <option value="C1">C1</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn ghost small" id="listenModel">🔊 聽範本</button>
+        <div class="speed">速度 <input type="range" id="speakSpeed" min="0.5" max="1.2" step="0.05" value="0.85" /></div>
+        <div class="spacer"></div>
+        <button class="btn mic" id="speakMic">🎤 開始錄音</button>
+      </div>
+      <div class="hint">念出上面的句子，系統會辨識你說的內容並比對。</div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+        <div class="score" id="scoreNum">--</div>
+        <div class="muted" id="scoreLabel">分</div>
+      </div>
+      <div><span class="muted">你說的：</span><span id="heardText"></span></div>
+      <div style="margin-top:8px"><span class="muted">比對：</span><span class="diff" id="diffText"></span></div>
+    </div>
+  </section>
+
+  <!-- VOCAB BOOK -->
+  <section class="view" id="view-vocab">
+    <div class="card">
+      <div class="toolbar">
+        <strong id="vocabCount">單字本</strong>
+        <div class="spacer"></div>
+        <button class="btn ghost small" id="vocabShuffle">🔀 隨機</button>
+        <button class="btn ghost small" id="vocabReveal">👁 全部意思</button>
+        <button class="btn ghost small" id="vocabClear">🗑 清空</button>
+      </div>
+      <div class="muted">劃過文章字詞 → 翻譯卡按「⭐ 收藏」即可加入。點單字聽發音；點「看意思」可自我測驗。</div>
+    </div>
+    <div id="vocabList"></div>
+  </section>
+</main>
+
+<!-- Instant translation sheet -->
+<div id="transSheet">
+  <div class="ts-head">
+    <span class="ts-term" id="transTerm"></span>
+    <span style="flex:1"></span>
+    <button class="btn ghost small" id="transSave">⭐ 收藏</button>
+    <button class="btn ghost small" id="transSpeak">🔊</button>
+    <button class="btn ghost small" id="transClose">✖</button>
+  </div>
+  <div class="ts-body" id="transBody"></div>
+</div>
+
+<nav class="tabs">
+  <button data-view="read" class="active"><span class="ic">📖</span>閱讀</button>
+  <button data-view="chat"><span class="ic">💬</span>對話</button>
+  <button data-view="speak"><span class="ic">🎤</span>發音</button>
+  <button data-view="vocab"><span class="ic">⭐</span>單字本</button>
+</nav>
+
+<!-- Settings modal -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <h2>⚙️ 設定</h2>
+    <div class="field">
+      <label>Gemini API Key</label>
+      <input id="apiKey" type="password" placeholder="貼上你的 API key" />
+      <div class="hint">免費取得：<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>（Google 帳號登入即可）。Key 只存在本機瀏覽器。</div>
+    </div>
+    <div class="field">
+      <label>模型 Model</label>
+      <div class="row" style="align-items:flex-end">
+        <select id="model"></select>
+        <button class="btn ghost small" id="refreshModels" style="flex:0 0 auto;white-space:nowrap">🔄 載入清單</button>
+      </div>
+      <div class="hint">先填上方 Key 再按「載入清單」，即可選擇你帳號可用的模型。預設 <code>gemini-2.0-flash</code>（免費額度大）。</div>
+    </div>
+    <div class="toolbar">
+      <div class="spacer"></div>
+      <button class="btn ghost small" id="closeSettings">關閉</button>
+      <button class="btn small" id="saveSettings">儲存</button>
+    </div>
+    <div class="hint" id="voiceInfo" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- Settings / storage ---------- */
+const LS = {
+  get key()   { return localStorage.getItem("ep_key") || ""; },
+  set key(v)  { localStorage.setItem("ep_key", v); },
+  get model() { return localStorage.getItem("ep_model") || "gemini-2.0-flash"; },
+  set model(v){ localStorage.setItem("ep_model", v || "gemini-2.0-flash"); },
+};
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Gemini API ---------- */
+async function gemini(promptParts, { system = null, history = null, json = false } = {}) {
+  const key = LS.key;
+  if (!key) { openSettings(); throw new Error("尚未設定 API Key（右上角 ⚙️）"); }
+
+  const contents = history ? history.slice() : [];
+  if (promptParts) contents.push({ role: "user", parts: [{ text: promptParts }] });
+
+  const body = {
+    contents,
+    generationConfig: { temperature: 0.8 },
+  };
+  if (system) body.systemInstruction = { parts: [{ text: system }] };
+  if (json) body.generationConfig.responseMimeType = "application/json";
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(LS.model)}:generateContent?key=${encodeURIComponent(key)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try { const e = await res.json(); msg = e.error?.message || msg; } catch {}
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+  if (!text) throw new Error("沒有收到回覆（可能被安全過濾或額度用盡）");
+  return text.trim();
+}
+
+/* ---------- Text to Speech ---------- */
+let enVoice = null;
+function pickVoice() {
+  const voices = speechSynthesis.getVoices();
+  enVoice = voices.find(v => /en[-_]US/i.test(v.lang) && /Google|Natural|Online/i.test(v.name))
+         || voices.find(v => /en[-_]US/i.test(v.lang))
+         || voices.find(v => /^en/i.test(v.lang))
+         || null;
+  const vi = $("voiceInfo");
+  if (vi) vi.textContent = enVoice ? `語音：${enVoice.name}` : "（此瀏覽器尚未載入英文語音，建議用 Chrome）";
+}
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = pickVoice;
+  pickVoice();
+}
+function speak(text, rate = 0.9) {
+  if (!("speechSynthesis" in window)) { alert("此瀏覽器不支援語音朗讀，請用 Chrome。"); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US";
+  if (enVoice) u.voice = enVoice;
+  u.rate = rate;
+  speechSynthesis.speak(u);
+  return u;
+}
+function stopSpeak() { if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+
+/* ---------- Speech Recognition ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function recognizeOnce({ onResult, onEnd, onError }) {
+  if (!SR) { alert("此瀏覽器不支援語音辨識，請用桌面或 Android 的 Chrome。"); return null; }
+  const rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  rec.onresult = (e) => onResult(e.results[0][0].transcript);
+  rec.onerror = (e) => onError && onError(e.error);
+  rec.onend = () => onEnd && onEnd();
+  rec.start();
+  return rec;
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll("nav.tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    btn.classList.add("active");
+    $("view-" + btn.dataset.view).classList.add("active");
+    if (btn.dataset.view === "vocab") renderVocab();
+    stopSpeak();
+  });
+});
+
+/* ---------- Settings modal ---------- */
+let modelCache = [];
+function setModelOptions(list) {
+  const sel = $("model");
+  const cur = LS.model;
+  const set = new Set((list && list.length) ? list : []);
+  set.add(cur); // always keep the current/default selectable
+  sel.innerHTML = "";
+  [...set].sort().forEach(m => {
+    const o = document.createElement("option");
+    o.value = m; o.textContent = m;
+    if (m === cur) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+async function fetchModels() {
+  const key = LS.key;
+  if (!key) throw new Error("請先填入並儲存 API Key");
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+  if (!res.ok) {
+    let m = "HTTP " + res.status;
+    try { const e = await res.json(); m = e.error?.message || m; } catch {}
+    throw new Error(m);
+  }
+  const data = await res.json();
+  return (data.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+    .map(m => m.name.replace(/^models\//, ""))
+    .filter(n => /gemini/i.test(n));
+}
+$("refreshModels").onclick = async () => {
+  if ($("apiKey").value.trim()) LS.key = $("apiKey").value.trim(); // use the freshly-typed key
+  const btn = $("refreshModels"); const t = btn.textContent;
+  btn.disabled = true; btn.textContent = "載入中…";
+  try { modelCache = await fetchModels(); setModelOptions(modelCache); }
+  catch (e) { alert("載入模型清單失敗：" + e.message); }
+  finally { btn.disabled = false; btn.textContent = t; }
+};
+
+function openSettings() {
+  $("apiKey").value = LS.key;
+  setModelOptions(modelCache);
+  $("settingsModal").classList.add("open");
+}
+$("openSettings").onclick = openSettings;
+$("closeSettings").onclick = () => $("settingsModal").classList.remove("open");
+$("saveSettings").onclick = () => {
+  LS.key = $("apiKey").value.trim();
+  LS.model = $("model").value.trim() || "gemini-2.0-flash";
+  $("settingsModal").classList.remove("open");
+};
+
+/* =================== READING =================== */
+let currentArticleText = "";
+function renderArticle(text) {
+  currentArticleText = text;
+  const card = $("articleCard");
+  card.style.display = "block";
+  const el = $("articleText");
+  el.innerHTML = "";
+  // wrap each word in a clickable span
+  const tokens = text.split(/(\s+)/);
+  tokens.forEach(tok => {
+    if (/^\s+$/.test(tok) || tok === "") { el.appendChild(document.createTextNode(tok)); return; }
+    const span = document.createElement("span");
+    span.className = "w";
+    span.textContent = tok;
+    span.onclick = () => speak(tok.replace(/[^A-Za-z'\-]/g, ""), parseFloat($("readSpeed").value));
+    el.appendChild(span);
+  });
+}
+
+$("genArticle").onclick = async () => {
+  const topic = $("topic").value.trim() || "an interesting everyday topic";
+  const level = $("readLevel").value;
+  const words = $("readLen").value;
+  const btn = $("genArticle");
+  btn.disabled = true; $("readHint").textContent = "生成中…"; $("readHint").className = "hint";
+  try {
+    const prompt = `Write a short English reading passage for an English learner.
+Topic: ${topic}
+CEFR level: ${level}
+Length: about ${words} words.
+Use natural, engaging language appropriate for the level. Give it a short title on the first line. Output only the passage text, no explanations.`;
+    const text = await gemini(prompt);
+    renderArticle(text);
+    $("questionsBox").innerHTML = "";
+    $("readHint").textContent = "";
+  } catch (e) {
+    $("readHint").textContent = "錯誤：" + e.message;
+    $("readHint").className = "err";
+  } finally { btn.disabled = false; }
+};
+
+$("playArticle").onclick = () => {
+  const txt = $("articleText").textContent;
+  if (txt) speak(txt, parseFloat($("readSpeed").value));
+};
+$("stopArticle").onclick = stopSpeak;
+
+$("genQuestions").onclick = async () => {
+  const passage = $("articleText").textContent;
+  if (!passage) return;
+  const box = $("questionsBox");
+  box.innerHTML = '<span class="muted">出題中…</span>';
+  try {
+    const prompt = `Based on this passage, write 3 short comprehension questions in English, then provide the answers after a line "---ANSWERS---". Passage:\n\n${passage}`;
+    const out = await gemini(prompt);
+    const [q, a] = out.split(/---ANSWERS---/i);
+    box.innerHTML = `<div style="white-space:pre-wrap">${escapeHtml(q.trim())}</div>
+      <button class="btn ghost small" style="margin-top:8px" onclick="this.nextElementSibling.style.display='block';this.style.display='none'">看答案</button>
+      <div style="display:none;white-space:pre-wrap;margin-top:8px;color:var(--muted)">${escapeHtml((a||"").trim())}</div>`;
+  } catch (e) { box.innerHTML = `<span class="err">${e.message}</span>`; }
+};
+
+function escapeHtml(s){ return s.replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+
+/* ---- Article sources: AI / Wikipedia / News RSS ---- */
+function setHint(msg, isErr) {
+  const h = $("readHint");
+  h.textContent = msg || "";
+  h.className = isErr ? "err" : "hint";
+}
+
+$("readSource").onchange = () => {
+  const v = $("readSource").value;
+  $("src-ai").style.display   = (v === "ai") ? "block" : "none";
+  $("src-wiki").style.display = v.startsWith("wiki") ? "block" : "none";
+  $("src-news").style.display = (v === "news") ? "block" : "none";
+  setHint("");
+};
+
+/* Wikipedia (CORS-friendly via origin=*) */
+function wikiHost() {
+  return $("readSource").value === "wiki-simple" ? "simple.wikipedia.org" : "en.wikipedia.org";
+}
+async function loadWikiByTitle(title) {
+  const host = wikiHost();
+  const url = `https://${host}/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&exchars=1600&redirects=1&titles=${encodeURIComponent(title)}&format=json&origin=*`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Wikipedia HTTP " + res.status);
+  const data = await res.json();
+  const pages = data.query?.pages || {};
+  const page = Object.values(pages)[0];
+  if (!page || page.missing !== undefined || !page.extract) throw new Error("找不到這篇文章，換個關鍵字試試");
+  return (page.title + "\n\n" + page.extract).trim();
+}
+async function randomWiki() {
+  setHint("取得中…");
+  try {
+    const host = wikiHost();
+    const r = await fetch(`https://${host}/w/api.php?action=query&list=random&rnnamespace=0&rnlimit=1&format=json&origin=*`);
+    const d = await r.json();
+    const title = d.query?.random?.[0]?.title;
+    const text = await loadWikiByTitle(title);
+    renderArticle(text); $("questionsBox").innerHTML = ""; setHint("");
+  } catch (e) { setHint("錯誤：" + e.message, true); }
+}
+$("randWiki").onclick = randomWiki;
+$("getWiki").onclick = async () => {
+  const term = $("wikiTerm").value.trim();
+  if (!term) { randomWiki(); return; }
+  setHint("取得中…");
+  try {
+    const host = wikiHost();
+    const s = await fetch(`https://${host}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(term)}&srlimit=1&format=json&origin=*`);
+    const sd = await s.json();
+    const hit = sd.query?.search?.[0];
+    const title = hit ? hit.title : term;
+    const text = await loadWikiByTitle(title);
+    renderArticle(text); $("questionsBox").innerHTML = ""; setHint("");
+  } catch (e) { setHint("錯誤：" + e.message, true); }
+};
+
+/* News RSS (via public CORS proxy) */
+const corsProxy = (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`;
+function stripHtml(s) { const d = document.createElement("div"); d.innerHTML = s; return (d.textContent || "").trim(); }
+
+$("getNews").onclick = async () => {
+  const feed = $("newsFeed").value;
+  setHint("載入新聞中…"); $("newsList").innerHTML = "";
+  try {
+    const res = await fetch(corsProxy(feed));
+    if (!res.ok) throw new Error("代理 HTTP " + res.status);
+    const xml = await res.text();
+    const doc = new DOMParser().parseFromString(xml, "text/xml");
+    const items = [...doc.querySelectorAll("item")].slice(0, 12);
+    if (!items.length) throw new Error("沒抓到新聞（來源或公用代理暫時無法使用，稍後再試）");
+    setHint("選一則新聞來讀：");
+    items.forEach(it => {
+      const title = it.querySelector("title")?.textContent || "(no title)";
+      const desc = stripHtml(it.querySelector("description")?.textContent || "");
+      const link = it.querySelector("link")?.textContent || "";
+      const b = document.createElement("button");
+      b.className = "btn ghost small";
+      b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:6px";
+      b.textContent = title;
+      b.onclick = () => {
+        const body = title + "\n\n" + (desc || "(這則新聞沒有附摘要，請點原文連結閱讀全文。)");
+        renderArticle(body);
+        $("questionsBox").innerHTML = link
+          ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener" class="pill">↗ 讀原文全文</a>` : "";
+        $("articleCard").scrollIntoView({ behavior: "smooth" });
+      };
+      $("newsList").appendChild(b);
+    });
+  } catch (e) { setHint("錯誤：" + e.message, true); }
+};
+
+/* ---- Instant translation on text selection ---- */
+const transCache = {};
+
+function currentSelectionText() {
+  const s = window.getSelection();
+  return s ? s.toString().trim() : "";
+}
+function selectionInArticle() {
+  const s = window.getSelection();
+  if (!s || !s.rangeCount) return false;
+  let node = s.getRangeAt(0).commonAncestorContainer;
+  const el = node.nodeType === 3 ? node.parentElement : node;
+  return !!(el && el.closest && el.closest("#articleText"));
+}
+function maybeTranslate() {
+  const text = currentSelectionText();
+  if (!text || text.length > 120) return;     // ignore empty selection or huge blocks
+  if (!/[A-Za-z]/.test(text)) return;          // need at least one letter
+  if (!selectionInArticle()) return;           // only inside the article
+  showTranslation(text);
+}
+document.addEventListener("mouseup", () => setTimeout(maybeTranslate, 10));
+document.addEventListener("touchend", () => setTimeout(maybeTranslate, 10));
+
+async function showTranslation(text) {
+  const sheet = $("transSheet");
+  $("transTerm").textContent = text;
+  sheet.classList.add("open");
+  if (transCache[text]) { $("transBody").innerHTML = transCache[text]; return; }
+  $("transBody").textContent = "翻譯中…";
+  try {
+    let ctx = "";
+    const i = currentArticleText.indexOf(text);
+    if (i >= 0) ctx = currentArticleText.slice(Math.max(0, i - 100), i + text.length + 100);
+    const prompt = `You are a concise English-to-Traditional-Chinese dictionary for a language learner.
+Selected text: "${text}"
+${ctx ? `It appears in this context: "...${ctx}..."` : ""}
+Reply in Traditional Chinese, concise, EXACTLY in this format (keep the labels):
+意思：<the meaning of the selected text in THIS context>
+詞性/說明：<part of speech and a one-line usage note>
+例句：<one short English example sentence> （<該例句的中文翻譯>）`;
+    const out = await gemini(prompt);
+    const html = escapeHtml(out).replace(/\n/g, "<br>");
+    transCache[text] = html;
+    $("transBody").innerHTML = html;
+  } catch (e) {
+    $("transBody").textContent = "錯誤：" + e.message;
+  }
+}
+$("transSpeak").onclick = () => { const t = $("transTerm").textContent; if (t) speak(t, 0.9); };
+$("transClose").onclick = () => {
+  $("transSheet").classList.remove("open");
+  const s = window.getSelection(); if (s) s.removeAllRanges();
+};
+
+/* ---- Vocab book (localStorage) ---- */
+function getVocab() { try { return JSON.parse(localStorage.getItem("ep_vocab") || "[]"); } catch { return []; } }
+function setVocab(v) { localStorage.setItem("ep_vocab", JSON.stringify(v)); }
+function addVocab(term, html) {
+  const v = getVocab();
+  if (v.some(x => x.term.toLowerCase() === term.toLowerCase())) return false;
+  v.unshift({ term, html, ts: Date.now() });
+  setVocab(v);
+  return true;
+}
+function removeVocab(term) { setVocab(getVocab().filter(x => x.term !== term)); }
+
+$("transSave").onclick = () => {
+  const term = $("transTerm").textContent.trim();
+  if (!term) return;
+  const ok = addVocab(term, $("transBody").innerHTML);
+  const b = $("transSave");
+  b.textContent = ok ? "✓ 已收藏" : "已在單字本";
+  setTimeout(() => { b.textContent = "⭐ 收藏"; }, 1200);
+};
+
+let vocabRevealAll = false;
+function renderVocab(shuffle = false) {
+  let v = getVocab();
+  $("vocabCount").textContent = `單字本（${v.length}）`;
+  const list = $("vocabList");
+  list.innerHTML = "";
+  if (!v.length) { list.innerHTML = '<div class="card muted">還沒有收藏的單字。到「閱讀」劃過字詞，在翻譯卡按 ⭐ 收藏。</div>'; return; }
+  if (shuffle) v = v.slice().sort(() => Math.random() - 0.5);
+  v.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "card"; card.style.padding = "12px 14px";
+
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:8px";
+    const term = document.createElement("strong");
+    term.textContent = item.term;
+    term.style.cssText = "font-size:17px;color:var(--accent);cursor:pointer";
+    term.title = "點一下聽發音";
+    term.onclick = () => speak(item.term, 0.9);
+    const spacer = document.createElement("span"); spacer.style.flex = "1";
+    const toggle = document.createElement("button"); toggle.className = "btn ghost small";
+    const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "✖";
+    del.onclick = () => { removeVocab(item.term); renderVocab(); };
+    head.append(term, spacer, toggle, del);
+
+    const body = document.createElement("div");
+    body.className = "ts-body"; body.style.marginTop = "8px";
+    body.innerHTML = item.html;
+    body.style.display = vocabRevealAll ? "block" : "none";
+    toggle.textContent = vocabRevealAll ? "隱藏" : "看意思";
+    toggle.onclick = () => {
+      const show = body.style.display === "none";
+      body.style.display = show ? "block" : "none";
+      toggle.textContent = show ? "隱藏" : "看意思";
+    };
+
+    card.append(head, body);
+    list.appendChild(card);
+  });
+}
+$("vocabShuffle").onclick = () => renderVocab(true);
+$("vocabReveal").onclick = () => {
+  vocabRevealAll = !vocabRevealAll;
+  $("vocabReveal").textContent = vocabRevealAll ? "🙈 隱藏意思" : "👁 全部意思";
+  renderVocab();
+};
+$("vocabClear").onclick = () => { if (confirm("確定清空整本單字本？")) { setVocab([]); renderVocab(); } };
+
+/* =================== CONVERSATION =================== */
+let chatHistory = []; // Gemini format: {role:'user'|'model', parts:[{text}]}
+
+function chatSystem() {
+  const level = $("chatLevel").value;
+  return `You are a friendly, patient English conversation tutor. The learner's level is CEFR ${level}.
+Rules:
+- Reply in natural English suitable for ${level}.
+- Keep replies fairly short (1-3 sentences) and end with a follow-up question to keep the conversation going.
+- If the learner made a clear grammar or word-choice mistake, gently note the correction on a new line starting with "✏️ correction: ...". Otherwise do not add it.`;
+}
+
+function addBubble(role, text, correction) {
+  const log = $("chatLog");
+  const div = document.createElement("div");
+  div.className = "bubble " + (role === "user" ? "user" : "ai");
+  div.textContent = text;
+  if (role === "ai") {
+    const play = document.createElement("span");
+    play.className = "play";
+    play.textContent = "🔊 唸一次";
+    play.onclick = () => speak(text, 0.9);
+    div.appendChild(document.createElement("br"));
+    div.appendChild(play);
+  }
+  if (correction) {
+    const c = document.createElement("div");
+    c.className = "corr";
+    c.textContent = correction;
+    div.appendChild(c);
+  }
+  log.appendChild(div);
+  div.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+async function sendMessage(text) {
+  text = text.trim();
+  if (!text) return;
+  $("chatErr").textContent = "";
+  addBubble("user", text);
+  chatHistory.push({ role: "user", parts: [{ text }] });
+  $("chatInput").value = "";
+  $("sendChat").disabled = true;
+  try {
+    const reply = await gemini(null, { system: chatSystem(), history: chatHistory });
+    chatHistory.push({ role: "model", parts: [{ text: reply }] });
+    // split correction line
+    let main = reply, corr = "";
+    const m = reply.match(/✏️\s*correction:\s*(.+)/i);
+    if (m) { corr = "✏️ " + m[1].trim(); main = reply.replace(/✏️\s*correction:.*$/is, "").trim(); }
+    addBubble("ai", main, corr);
+    if ($("autoSpeak").checked) speak(main, 0.9);
+  } catch (e) {
+    $("chatErr").textContent = "錯誤：" + e.message;
+  } finally { $("sendChat").disabled = false; }
+}
+
+$("sendChat").onclick = () => sendMessage($("chatInput").value);
+$("chatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage($("chatInput").value); }
+});
+$("resetChat").onclick = () => { chatHistory = []; $("chatLog").innerHTML = ""; $("chatErr").textContent = ""; };
+
+$("chatMic").onclick = function () {
+  const btn = this;
+  btn.classList.add("recording"); btn.textContent = "🎤 聆聽中…";
+  recognizeOnce({
+    onResult: (t) => { $("chatInput").value = t; },
+    onEnd: () => { btn.classList.remove("recording"); btn.textContent = "🎤 說話"; },
+    onError: (err) => { $("chatErr").textContent = "辨識失敗：" + err; },
+  });
+};
+
+/* =================== PRONUNCIATION =================== */
+$("newSentence").onclick = async () => {
+  const level = $("speakLevel").value;
+  $("targetSentence").value = "生成中…";
+  try {
+    const out = await gemini(`Give me ONE natural English sentence for pronunciation practice at CEFR ${level} level. Output only the sentence, nothing else. Make it 6-14 words.`);
+    $("targetSentence").value = out.replace(/^["']|["']$/g, "").trim();
+  } catch (e) { $("targetSentence").value = ""; alert("錯誤：" + e.message); }
+};
+
+$("listenModel").onclick = () => {
+  const s = $("targetSentence").value.trim();
+  if (s) speak(s, parseFloat($("speakSpeed").value));
+};
+
+function normalizeWords(s) {
+  return s.toLowerCase().replace(/[^a-z'\s]/g, " ").split(/\s+/).filter(Boolean);
+}
+function scorePronunciation(target, heard) {
+  const t = normalizeWords(target), h = normalizeWords(heard);
+  const hSet = {};
+  h.forEach(w => hSet[w] = (hSet[w]||0)+1);
+  let matched = 0;
+  const marks = t.map(w => {
+    if (hSet[w] > 0) { hSet[w]--; matched++; return { w, ok: true }; }
+    return { w, ok: false };
+  });
+  const score = t.length ? Math.round((matched / t.length) * 100) : 0;
+  return { score, marks };
+}
+
+$("speakMic").onclick = function () {
+  const target = $("targetSentence").value.trim();
+  if (!target) { alert("請先輸入或生成一個句子。"); return; }
+  const btn = this;
+  btn.classList.add("recording"); btn.textContent = "🎤 錄音中…";
+  $("resultCard").style.display = "none";
+  recognizeOnce({
+    onResult: (heard) => {
+      const { score, marks } = scorePronunciation(target, heard);
+      $("resultCard").style.display = "block";
+      $("scoreNum").textContent = score;
+      $("scoreNum").style.color = score >= 80 ? "var(--ok)" : (score >= 50 ? "var(--accent)" : "var(--bad)");
+      $("heardText").textContent = heard;
+      $("diffText").innerHTML = marks.map(m =>
+        `<span class="${m.ok ? "good" : "miss"}">${escapeHtml(m.w)}</span>`).join(" ");
+    },
+    onEnd: () => { btn.classList.remove("recording"); btn.textContent = "🎤 開始錄音"; },
+    onError: (err) => { alert("辨識失敗：" + err + "（請確認已允許麥克風權限）"); },
+  });
+};
+
+/* ---------- First-run ---------- */
+if (!LS.key) setTimeout(openSettings, 400);
+</script>
+</body>
+</html>
