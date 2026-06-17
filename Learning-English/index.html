@@ -262,10 +262,12 @@
           速度 <input type="range" id="readSpeed" min="0.5" max="1.3" step="0.05" value="0.9" />
         </div>
         <div class="spacer"></div>
+        <button class="btn ghost small" id="genPodcast">🎙️ 對談</button>
         <button class="btn ghost small" id="genQuestions">🤔 出題</button>
       </div>
       <div class="hint">💡 <b>點</b>單字＝聽發音；用手指或滑鼠<b>劃過</b>不懂的字詞＝即時翻譯解釋。</div>
       <div id="questionsBox" style="margin-top:12px"></div>
+      <div id="podcastBox" style="margin-top:12px"></div>
     </div>
   </section>
 
@@ -391,6 +393,17 @@
       </div>
       <div class="hint">先填上方 Key 再按「載入清單」，即可選擇你帳號可用的模型。預設 <code>gemini-2.0-flash</code>（免費額度大）。</div>
     </div>
+    <div class="row">
+      <div class="field">
+        <label>Podcast 聲音 A</label>
+        <select id="voiceA"></select>
+      </div>
+      <div class="field">
+        <label>Podcast 聲音 B</label>
+        <select id="voiceB"></select>
+      </div>
+    </div>
+    <div class="hint">💡 想要最像真人：用 <b>Edge 瀏覽器</b>，選名字含 <b>Natural / Online</b> 的語音（需連網），A、B 選不同人（一男一女最好）。</div>
     <div class="toolbar">
       <div class="spacer"></div>
       <button class="btn ghost small" id="closeSettings">關閉</button>
@@ -409,6 +422,10 @@ const LS = {
   set key(v)  { localStorage.setItem("ep_key", v); },
   get model() { return localStorage.getItem("ep_model") || "gemini-2.0-flash"; },
   set model(v){ localStorage.setItem("ep_model", v || "gemini-2.0-flash"); },
+  get voiceA(){ return localStorage.getItem("ep_voiceA") || ""; },
+  set voiceA(v){ localStorage.setItem("ep_voiceA", v || ""); },
+  get voiceB(){ return localStorage.getItem("ep_voiceB") || ""; },
+  set voiceB(v){ localStorage.setItem("ep_voiceB", v || ""); },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -456,9 +473,10 @@ function pickVoice() {
   const vi = $("voiceInfo");
   if (vi) vi.textContent = enVoice ? `語音：${enVoice.name}` : "（此瀏覽器尚未載入英文語音，建議用 Chrome）";
 }
+function refreshVoices() { pickVoice(); fillVoiceSelects(); }
 if ("speechSynthesis" in window) {
-  speechSynthesis.onvoiceschanged = pickVoice;
-  pickVoice();
+  speechSynthesis.onvoiceschanged = refreshVoices;
+  refreshVoices();
 }
 function speak(text, rate = 0.9) {
   if (!("speechSynthesis" in window)) { alert("此瀏覽器不支援語音朗讀，請用 Chrome。"); return; }
@@ -541,6 +559,7 @@ $("refreshModels").onclick = async () => {
 function openSettings() {
   $("apiKey").value = LS.key;
   setModelOptions(modelCache);
+  fillVoiceSelects();
   $("settingsModal").classList.add("open");
 }
 $("openSettings").onclick = openSettings;
@@ -548,6 +567,8 @@ $("closeSettings").onclick = () => $("settingsModal").classList.remove("open");
 $("saveSettings").onclick = () => {
   LS.key = $("apiKey").value.trim();
   LS.model = $("model").value.trim() || "gemini-2.0-flash";
+  LS.voiceA = $("voiceA").value;
+  LS.voiceB = $("voiceB").value;
   $("settingsModal").classList.remove("open");
 };
 
@@ -555,8 +576,11 @@ $("saveSettings").onclick = () => {
 let currentArticleText = "";
 function renderArticle(text) {
   currentArticleText = text;
+  stopSpeak();
   const card = $("articleCard");
   card.style.display = "block";
+  $("questionsBox").innerHTML = "";
+  $("podcastBox").innerHTML = "";
   const el = $("articleText");
   el.innerHTML = "";
   // wrap each word in a clickable span
@@ -706,6 +730,144 @@ $("getNews").onclick = async () => {
       $("newsList").appendChild(b);
     });
   } catch (e) { setHint("錯誤：" + e.message, true); }
+};
+
+/* ---- Podcast: article -> two-host dialogue -> dual-voice TTS ---- */
+let podcastLines = [];
+const HOST = { A: "Emma", B: "Mike" }; // A = female, B = male
+
+function rankEnVoices() {
+  const en = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  const score = v =>
+    (/Natural|Online|Neural/i.test(v.name) ? 4 : 0) +
+    (/Google/i.test(v.name) ? 2 : 0) +
+    (/en[-_]US/i.test(v.lang) ? 1 : 0);
+  return en.slice().sort((a, b) => score(b) - score(a));
+}
+function voiceByName(name) {
+  return name ? (speechSynthesis.getVoices().find(v => v.name === name) || null) : null;
+}
+function fillVoiceSelects() {
+  const en = rankEnVoices();
+  [["voiceA", LS.voiceA], ["voiceB", LS.voiceB]].forEach(([id, cur]) => {
+    const sel = $(id);
+    if (!sel) return;
+    sel.innerHTML = '<option value="">（自動挑選）</option>';
+    en.forEach(v => {
+      const o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = `${v.name} (${v.lang})`;
+      if (v.name === cur) o.selected = true;
+      sel.appendChild(o);
+    });
+  });
+}
+function guessFemale(v) { return /(aria|jenny|zira|female|emma|michelle|sara|samantha|joanna|salli|kimberly|ivy|ana|nova|libby|sonia|natasha|hazel|susan|linda)/i.test(v.name); }
+function guessMale(v)   { return /(guy|david|mark|male|eric|brandon|christopher|roger|matthew|joey|tony|liam|ryan|george|william|brian|alex|james|paul)/i.test(v.name); }
+function pickTwoVoices() {
+  const ranked = rankEnVoices();
+  // A = female (Emma), B = male (Mike). Respect user picks in Settings first.
+  let a = voiceByName(LS.voiceA);
+  let b = voiceByName(LS.voiceB);
+  if (!a) a = ranked.find(guessFemale) || ranked[0] || enVoice || null;
+  if (!b) b = ranked.find(v => v !== a && guessMale(v)) || ranked.find(v => v !== a) || a;
+  return [a, b];
+}
+function podUtter(ln, vA, vB) {
+  const u = new SpeechSynthesisUtterance(ln.text);
+  u.lang = "en-US";
+  u.voice = ln.speaker === "A" ? vA : vB;
+  u.rate = podRate();
+  // If only one voice is available, differentiate the two hosts by pitch.
+  u.pitch = (vA === vB) ? (ln.speaker === "A" ? 1.1 : 0.82) : 1.0;
+  return u;
+}
+function clearPodHighlight() {
+  document.querySelectorAll('[id^="pod-line-"]').forEach(e => e.style.background = "");
+}
+function highlightPod(i) {
+  clearPodHighlight();
+  const e = $("pod-line-" + i);
+  if (e) { e.style.background = "#ffe7a0"; e.scrollIntoView({ block: "center", behavior: "smooth" }); }
+}
+function podRate() { return parseFloat($("readSpeed").value) || 0.95; }
+
+function speakLine(i) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const [vA, vB] = pickTwoVoices();
+  const u = podUtter(podcastLines[i], vA, vB);
+  u.onstart = () => highlightPod(i);
+  speechSynthesis.speak(u);
+}
+function playPodcast() {
+  if (!("speechSynthesis" in window)) { alert("此瀏覽器不支援語音朗讀，請用 Chrome。"); return; }
+  speechSynthesis.cancel();
+  const [vA, vB] = pickTwoVoices();
+  podcastLines.forEach((ln, idx) => {
+    const u = podUtter(ln, vA, vB);
+    u.onstart = () => highlightPod(idx);
+    if (idx === podcastLines.length - 1) u.onend = () => clearPodHighlight();
+    speechSynthesis.speak(u);
+  });
+}
+function renderPodcast() {
+  const box = $("podcastBox");
+  box.innerHTML = "";
+  const ctrl = document.createElement("div");
+  ctrl.className = "toolbar";
+  ctrl.innerHTML = `<span class="pill">🎙️ Podcast</span>
+    <button class="btn ghost small" id="podPlay">▶ 播放</button>
+    <button class="btn ghost small" id="podStop">⏹ 停止</button>
+    <span class="muted">點任一句可單獨重唸</span>`;
+  box.appendChild(ctrl);
+  podcastLines.forEach((ln, i) => {
+    const d = document.createElement("div");
+    d.id = "pod-line-" + i;
+    d.style.cssText = "margin:6px 0;padding:6px 10px;border-radius:8px;line-height:1.7";
+    const who = document.createElement("b");
+    who.textContent = (ln.speaker === "A" ? "🟠 " + HOST.A : "🔵 " + HOST.B) + "：";
+    who.style.color = ln.speaker === "A" ? "var(--accent)" : "#2b6cb0";
+    const span = document.createElement("span");
+    span.textContent = ln.text;
+    span.style.cursor = "pointer";
+    span.onclick = () => speakLine(i);
+    d.append(who, span);
+    box.appendChild(d);
+  });
+  $("podPlay").onclick = playPodcast;
+  $("podStop").onclick = () => { stopSpeak(); clearPodHighlight(); };
+}
+$("genPodcast").onclick = async () => {
+  if (!currentArticleText) { return; }
+  const box = $("podcastBox");
+  box.innerHTML = '<span class="muted">生成對談中…</span>';
+  const level = $("readLevel").value || "B1";
+  try {
+    const prompt = `You are scripting an English-LEARNING podcast with two hosts: ${HOST.A} (female) and ${HOST.B} (male), who DISCUSS the passage below for an audience of English learners at CEFR ${level}. The hosts know their listeners are studying English, and they talk in a way that helps them learn. They address each other by name naturally during the chat (e.g. "What do you think, ${HOST.B}?", "Great point, ${HOST.A}").
+
+What the episode should do:
+- The two hosts genuinely discuss the CONTENT of the passage: what it's about, the main points, why it's interesting, their own reactions and opinions. They talk ABOUT it, not read it aloud.
+- It must feel like a real, interactive conversation: they react to each other ("Oh, interesting!", "Wait, so...", "Exactly!", "Hmm, good point"), ask each other questions, build on or gently disagree with each other.
+- Because the listeners are learners, the hosts SPOTLIGHT 2-3 important or useful words/phrases from the passage. For each one, one host naturally pauses to explain it in simple English ("So '<word>' here basically means..."), and gives a quick everyday example sentence. Keep these explanations short and woven into the chat, not a vocabulary list.
+- Occasionally speak to the learner directly and warmly ("If you're learning English, this is a handy word...").
+- Vary the rhythm: mix short reactions with two-sentence replies. Use contractions and natural spoken flow. Keep all language at CEFR ${level}.
+- 12-16 turns. Energetic and friendly, like a real show — not a lecture.
+
+Output ONLY the dialogue. Start each of ${HOST.A}'s lines with "A:" and each of ${HOST.B}'s lines with "B:", then the speech. The hosts' names may appear INSIDE the spoken text, but every line must still begin with the "A:" or "B:" prefix. Do NOT add a title or stage directions in brackets like (laughs) — only words that should be spoken aloud.
+
+Passage:
+${currentArticleText}`;
+    const out = await gemini(prompt);
+    podcastLines = out.split(/\r?\n/).map(l => {
+      const m = l.match(/^\s*([AB])\s*[:：]\s*(.+)$/);
+      return m ? { speaker: m[1], text: m[2].trim() } : null;
+    }).filter(Boolean);
+    if (!podcastLines.length) { box.innerHTML = '<span class="err">解析對談失敗，請再按一次試試。</span>'; return; }
+    renderPodcast();
+  } catch (e) {
+    box.innerHTML = '<span class="err">錯誤：' + escapeHtml(e.message) + '</span>';
+  }
 };
 
 /* ---- Instant translation on text selection ---- */
