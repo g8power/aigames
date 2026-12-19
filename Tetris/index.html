@@ -17,7 +17,7 @@ h1{font-size:19px;margin:0;letter-spacing:2px;color:var(--gold);text-shadow:0 2p
 .hbtn{background:var(--btn);color:#fff;border:1px solid #4a4a66;border-radius:10px;padding:7px 12px;font-size:15px;cursor:pointer}
 .hbtn:active{background:var(--btnA)}
 #main{display:flex;gap:8px;align-items:flex-start;justify-content:center;width:100%;max-width:520px;flex:1;min-height:0}
-.side{display:flex;flex-direction:column;gap:8px;width:78px;flex:none}
+.side{display:flex;flex-direction:column;gap:8px;width:84px;flex:none}
 .panel{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid #3c3c52;border-radius:12px;padding:7px 6px;
  box-shadow:0 4px 14px rgba(0,0,0,.45);text-align:center}
 .panel .t{font-size:11px;letter-spacing:2px;color:var(--muted);margin-bottom:4px}
@@ -46,9 +46,12 @@ canvas#game{display:block}
 .cbtn.gold{color:var(--gold)}
 #hint{font-size:11px;color:var(--muted);padding:2px 0 6px;text-align:center}
 @media (max-height:640px){#hint{display:none}header{padding:2px}h1{font-size:16px}}
+#rotate{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;background:rgba(10,10,18,.96);font-size:22px;font-weight:800;line-height:1.7;color:var(--gold)}
+@media (orientation:landscape) and (max-height:560px){#rotate{display:flex}}
 </style>
 </head>
 <body>
+<div id="rotate">📱 請將手機轉為直式<br>俄羅斯方塊是直式操作遊戲</div>
 <header><h1>俄羅斯方塊</h1><div class="hbtns">
 <button class="hbtn" id="btn-sound" aria-label="音效">🔊</button>
 <button class="hbtn" id="btn-pause" aria-label="暫停">⏸</button>
@@ -56,7 +59,7 @@ canvas#game{display:block}
 
 <div id="main">
   <div class="side">
-    <div class="panel"><div class="t">HOLD</div><canvas id="hold" width="64" height="56"></canvas></div>
+    <div class="panel"><div class="t">HOLD</div><canvas id="hold" width="72" height="60"></canvas></div>
     <div class="panel">
       <div class="stat"><span class="l">分數</span><span class="v" id="score">0</span></div>
       <div class="stat"><span class="l">最高分</span><span class="v white" id="best">0</span></div>
@@ -70,7 +73,7 @@ canvas#game{display:block}
     <div id="overlay"><h2 id="ov-title">遊戲結束</h2><div id="ov-body"></div><button id="ov-btn">再來一局</button></div>
   </div>
   <div class="side">
-    <div class="panel"><div class="t">NEXT</div><canvas id="next" width="64" height="168"></canvas></div>
+    <div class="panel"><div class="t">NEXT</div><canvas id="next" width="72" height="180"></canvas></div>
   </div>
 </div>
 
@@ -102,7 +105,7 @@ const holdCv=document.getElementById('hold'), nextCv=document.getElementById('ne
 let CELL=24, DPR=1;
 function fit(){
   const main=document.getElementById('main'), ctr=document.getElementById('controls');
-  const availH=main.clientHeight, availW=main.clientWidth-78*2-16-8;
+  const availH=main.clientHeight, availW=main.clientWidth-84*2-16-8;
   CELL=Math.max(14,Math.floor(Math.min(availW/COLS,availH/ROWS)));
   DPR=Math.min(2,window.devicePixelRatio||1);
   cv.width=COLS*CELL*DPR; cv.height=ROWS*CELL*DPR;
@@ -322,15 +325,21 @@ function draw(){
 }
 function drawMini(cvEl,types,dim){
   const c2=cvEl.getContext('2d'), d=Math.min(2,window.devicePixelRatio||1);
-  const w=cvEl.width,h=cvEl.height;
+  if(!cvEl.dataset.lw){cvEl.dataset.lw=cvEl.width;cvEl.dataset.lh=cvEl.height;}
+  const w=+cvEl.dataset.lw,h=+cvEl.dataset.lh;
   if(cvEl.dataset.dpr!=d){cvEl.width=w*d;cvEl.height=h*d;cvEl.style.width=w+'px';cvEl.style.height=h+'px';cvEl.dataset.dpr=d;}
   c2.setTransform(d,0,0,d,0,0); c2.clearRect(0,0,w,h);
+  const slotH=h/Math.max(1,types.length);
   types.forEach((type,i)=>{
     if(!type)return;
-    const m=SHAPES[type], rows=m.filter(r=>r.some(v=>v)), cols=m[0].length;
-    const size=Math.min(15,(w-8)/4), ox=(w-cols*size)/2, oy=i*56+(52-rows.length*size)/2+2;
+    const m=SHAPES[type];
+    let r0=99,r1=-1,c0=99,c1=-1;
+    m.forEach((row,r)=>row.forEach((v,c)=>{ if(v){r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c);} }));
+    const rows=r1-r0+1, cols=c1-c0+1;
+    const size=Math.min(16,(w-6)/4,(slotH-8)/2);
+    const ox=(w-cols*size)/2, oy=i*slotH+(slotH-rows*size)/2;
     m.forEach((row,r)=>row.forEach((v,c)=>{ if(v)
-      block(c2,ox+c*size,oy+(r-(m.length-rows.length))*size,size,type,dim?.32:1); }));
+      block(c2,ox+(c-c0)*size,oy+(r-r0)*size,size,type,dim?.32:1); }));
   });
 }
 function drawSide(){ drawMini(holdCv,[holdType],!canHold); drawMini(nextCv,queue.slice(0,3),false); }
@@ -447,6 +456,11 @@ $('btn-restart').onclick=()=>reset();
 $('ov-btn').onclick=()=>{ if(state==='pause')pauseToggle(); else reset(); };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&state==='play')pauseToggle(); });
 
+/* 直式鎖定（支援的瀏覽器） */
+try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('portrait').catch(()=>{});}catch(e){}
+const landscapeMQ=window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+function onOrient(){ if(landscapeMQ.matches&&state==='play')pauseToggle(); fit(); }
+if(landscapeMQ.addEventListener)landscapeMQ.addEventListener('change',onOrient);
 fit(); soundIcon(); reset(); requestAnimationFrame(update);
 </script>
 </body>
