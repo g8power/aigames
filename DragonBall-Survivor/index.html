@@ -28,6 +28,9 @@ canvas{display:block}
 .card .ic{font-size:34px}.card .nm{font-weight:900;margin:8px 0 4px;color:#FFD700}.card .ds{font-size:12px;color:#cfe0ff;line-height:1.5}.card .lv{font-size:11px;color:#8fd3ff;margin-top:6px}
 #rotate{display:none;z-index:50}
 .hidden{display:none!important}
+#weapBar{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;gap:5px;z-index:5;pointer-events:none}
+.weap{background:rgba(0,0,0,.55);border:1px solid rgba(255,215,0,.7);border-radius:10px;padding:3px 6px;font-size:15px;font-weight:900;text-shadow:0 1px 3px #000}
+.weap small{color:#FFD700;font-size:11px}
 </style>
 </head>
 <body>
@@ -41,9 +44,10 @@ canvas{display:block}
   <div id="bossWrap"><div style="text-align:center;font-weight:900;color:#ff8a80;text-shadow:0 2px 4px #000">弗利札</div>
   <div class="bar"><div id="bossFill"></div></div></div>
 </div>
+<div id="weapBar"></div>
 <div class="overlay" id="startScr">
   <h1>七龍珠Z<br>氣功特攻</h1>
-  <p>拖曳搖桿移動悟空走位<br>停下來自動瞄準發射氣功彈<br>收集龍珠經驗升級三選一<br>撐過一波波敵人，擊敗弗利札！</p>
+  <p>拖曳搖桿移動悟空走位<br>移動中也會持續自動攻擊<br>升級取得龜派氣功、氣圓斬等武裝<br>收集龍珠經驗升級三選一<br>撐過一波波敵人，擊敗弗利札！</p>
   <p id="bestTxt" style="color:#FFD700"></p>
   <button class="big" id="startBtn">開始戰鬥</button>
 </div>
@@ -88,8 +92,9 @@ document.getElementById('muteBtn').onclick=e=>{e.stopPropagation();muted=!muted;
 // ===== state =====
 let state='menu',time=0,kills=0,shake=0,spawnT=0,wave=1,bossSpawned=false,boss=null;
 const P={x:0,y:0,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,moving:false,inv:0,fireT:0,
-  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0};
-let enemies=[],bullets=[],ebullets=[],gems=[],parts=[],floats=[];
+  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
+  kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,cloneLv:0,cloneT:0};
+let enemies=[],bullets=[],ebullets=[],gems=[],parts=[],floats=[],beams=[],discs=[],spirals=[];
 const keys={};let joy=null;
 const ETYPES={
  soldier:{img:'soldier',hp:26,sp:62,r:20,dmg:8,xp:1,range:false,score:1},
@@ -108,17 +113,23 @@ const SKILLS=[
  {id:'regen',ic:'🌿',nm:'那美克回復',ds:'每秒回復 +1.2 生命',max:99,apply:()=>P.regen+=1.2},
  {id:'crit',ic:'🎯',nm:'弱點看破',ds:'暴擊率 +12%（2.5倍傷）',max:99,apply:()=>P.crit+=.12},
  {id:'magnet',ic:'🧲',nm:'氣息感應',ds:'龍珠吸附範圍大幅提升',max:3,apply:()=>P.magnet+=90},
+ {id:'kame',ic:'🌊',nm:'龜派氣功',ds:'定時射出穿透光束掃一排敵人（升級更粗更快）',max:5,apply:()=>{P.kameLv++;P.kameT=Math.min(P.kameT,1);}},
+ {id:'disc',ic:'🪚',nm:'氣圓斬',ds:'迴旋飛盤穿透敵人再飛回（升級數量/傷害）',max:5,apply:()=>{P.discLv++;P.discT=Math.min(P.discT,1);}},
+ {id:'makan',ic:'🌀',nm:'魔貫光殺砲',ds:'蓄力高速螺旋彈，高傷全穿透',max:5,apply:()=>{P.makanLv++;P.makanT=Math.min(P.makanT,1.5);}},
+ {id:'kai',ic:'🔥',nm:'界王拳光環',ds:'身邊持續傷害圈並擊退敵人',max:5,apply:()=>P.kaiLv++},
+ {id:'clone',ic:'👥',nm:'殘像分身',ds:'分身跟隨一起射氣功彈（最多3個）',max:3,apply:()=>P.cloneLv++},
  {id:'ult',ic:'🌟',nm:'元氣彈',ds:'每 18 秒全屏大傷害（升級縮短冷卻）',max:5,apply:()=>{P.ultLv++;P.ultT=Math.min(P.ultT,3);}}];
 const skillLv={};
 function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;
  Object.assign(P,{x:W/2,y:H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,inv:0,fireT:0,
- dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0});
- enemies=[];bullets=[];ebullets=[];gems=[];parts=[];floats=[];
+ dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
+ kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,cloneLv:0,cloneT:0});
+ enemies=[];bullets=[];ebullets=[];gems=[];parts=[];floats=[];beams=[];discs=[];spirals=[];updateWeapBar();
  for(const k in skillLv)delete skillLv[k];
  document.getElementById('bossWrap').style.display='none';}
 function spawnEnemy(type){
  const t=ETYPES[type],ang=Math.random()*Math.PI*2,dist=Math.max(W,H)*.62+60;
- const hpMul=1+(wave-1)*.28+time/240;
+ const hpMul=1+(wave-1)*.36+time/190;
  const e={type,img:t.img,x:P.x+Math.cos(ang)*dist,y:P.y+Math.sin(ang)*dist,
   hp:t.hp*hpMul,maxhp:t.hp*hpMul,sp:t.sp*(0.9+Math.random()*.25)*(1+wave*.015),r:t.r,dmg:t.dmg,xp:t.xp,
   range:t.range,shootT:1.5+Math.random()*2,flash:0,wob:Math.random()*9,hitT:0,pat:0,patT:0};
@@ -128,15 +139,21 @@ function spawnBoss(){boss=spawnEnemy('frieza');boss.x=W/2;boss.y=-70;bossSpawned
  document.getElementById('bossWrap').style.display='block';
  floats.push({x:W/2,y:H*.3,txt:'⚠ 弗利札出現！',c:'#ff8a80',t:2.2,big:1});sBoom();buzz(120);}
 function burst(x,y,c,n,sp){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=(sp||120)*(.3+Math.random());
- parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.45,c,r:2+Math.random()*3});}}
+ parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.45,c,r:2+Math.random()*3});}if(parts.length>420)parts.splice(0,parts.length-420);}
 function damage(e,d,crit){e.hp-=d;e.flash=.09;
- floats.push({x:e.x+(Math.random()-.5)*24,y:e.y-e.r-6,txt:Math.round(d)+(crit?'!':''),c:crit?'#FFD700':'#fff',t:.55});
+ floats.push({x:e.x+(Math.random()-.5)*24,y:e.y-e.r-6,txt:Math.round(d)+(crit?'!':''),c:crit?'#FFD700':'#fff',t:.55});if(floats.length>70)floats.splice(0,floats.length-70);
  if(e.hp<=0&&!e.dead){e.dead=true;kills++;burst(e.x,e.y,'#FFD700',16,170);sHit();
   for(let i=0;i<e.xp;i++)gems.push({x:e.x+(Math.random()-.5)*36,y:e.y+(Math.random()-.5)*36,vx:0,vy:0});
   if(e===boss){boss=null;document.getElementById('bossWrap').style.display='none';
    floats.push({x:W/2,y:H*.35,txt:'擊敗弗利札！繼續生存！',c:'#7CFC00',t:2.6,big:1});
    bossSpawned=false;wave+=2;sBoom();buzz(200);P.hp=Math.min(P.maxhp,P.hp+40);}
  }}
+const WEAPONS=[['✨','multi'],['🌊','kame'],['🪚','disc'],['🌀','makan'],['🔥','kai'],['👥','clone'],['🌟','ult']];
+function updateWeapBar(){const bar=document.getElementById('weapBar');if(!bar)return;
+ bar.innerHTML=WEAPONS.filter(w=>w[1]==='multi'||(skillLv[w[1]]||0)>0)
+  .map(w=>`<span class="weap">${w[0]}<small>${w[1]==='multi'?P.shots:(skillLv[w[1]]||0)}</small></span>`).join('');}
+function nearestEnemy(x,y,maxD){let best=null,bd=(maxD||9999)**2;
+ for(const e of enemies){if(e.dead)continue;const d=(e.x-x)**2+(e.y-y)**2;if(d<bd){bd=d;best=e;}}return best;}
 function gainXp(n){P.xp+=n;while(P.xp>=P.xpNext){P.xp-=P.xpNext;P.lv++;P.xpNext=Math.round(5+P.lv*3.2);showLevel();}}
 function showLevel(){state='level';sLvl();buzz(60);
  const pool=SKILLS.filter(s=>(skillLv[s.id]||0)<s.max);
@@ -144,7 +161,7 @@ function showLevel(){state='level';sLvl();buzz(60);
  const box=document.getElementById('cards');box.innerHTML='';
  picks.forEach(s=>{const d=document.createElement('button');d.className='card';
   d.innerHTML=`<div class="ic">${s.ic}</div><div class="nm">${s.nm}</div><div class="ds">${s.ds}</div><div class="lv">目前 Lv.${skillLv[s.id]||0}</div>`;
-  d.onclick=()=>{skillLv[s.id]=(skillLv[s.id]||0)+1;s.apply();
+  d.onclick=()=>{skillLv[s.id]=(skillLv[s.id]||0)+1;s.apply();updateWeapBar();
    document.getElementById('levelScr').classList.add('hidden');state='play';};
   box.appendChild(d);});
  document.getElementById('levelScr').classList.remove('hidden');}
@@ -195,7 +212,7 @@ function update(dt){
  if(P.regen)P.hp=Math.min(P.maxhp,P.hp+P.regen*dt);
  // spawn
  spawnT-=dt;
- const interval=Math.max(.38,1.5-wave*.11),cap=Math.min(46,10+wave*4);
+ const interval=Math.max(.34,1.42-wave*.11),cap=Math.min(52,12+wave*4);
  if(spawnT<=0&&enemies.length<cap){spawnT=interval;
   let type='soldier';const r=Math.random();
   if(wave>=2&&r<.14)type='cell';else if(wave>=3&&r<.30)type='ginyu';else if(wave>=4&&r<.42)type='recoome';
@@ -206,9 +223,9 @@ function update(dt){
    floats.push({x:W/2,y:H*.3,txt:'🌟 元氣彈！',c:'#7CFC00',t:1.4,big:1});sBoom();shake=12;buzz(150);
    burst(P.x,P.y-80,'#aef',50,320);
    enemies.slice().forEach(e=>damage(e,(140+P.lv*22)*P.ultLv,false));}}
- // attack when still
+ // attack always (moving too)
  P.fireT-=dt;
- if(!P.moving&&P.fireT<=0&&enemies.length){
+ if(P.fireT<=0&&enemies.length){
   let best=null,bd=1e12;
   for(const e of enemies){const d=(e.x-P.x)**2+(e.y-P.y)**2;if(d<bd){bd=d;best=e;}}
   if(best&&bd<520*520){P.fireT=1/P.rate;P.face=best.x>=P.x?1:-1;
@@ -217,11 +234,116 @@ function update(dt){
     bullets.push({x:P.x+Math.cos(a)*26,y:P.y-8+Math.sin(a)*26,vx:Math.cos(a)*560,vy:Math.sin(a)*560,
      pierce:P.pierce,bounce:P.bounce,hit:new Set(),t:1.1});}
    sShoot();}}
+
+ // ===== weapons =====
+ const tgt=nearestEnemy(P.x,P.y,560);
+ if(P.kameLv>0){P.kameT-=dt;
+  if(P.kameT<=0&&tgt){P.kameT=Math.max(2.1,5.4-P.kameLv*.55);
+   const a=Math.atan2(tgt.y-P.y,tgt.x-P.x),len=620,wid=30+P.kameLv*7;
+   beams.push({x:P.x,y:P.y-10,a,len,wid,t:.38,max:.38});
+   const ux=Math.cos(a),uy=Math.sin(a);
+   for(const e of enemies.slice()){const dx=e.x-P.x,dy=e.y-(P.y-10),proj=dx*ux+dy*uy;
+    if(proj>0&&proj<len&&Math.abs(-dx*uy+dy*ux)<wid+e.r*.6)
+     damage(e,P.dmg*(3+P.kameLv*1.3),Math.random()<P.crit);}
+   beep(180,.35,'sawtooth',.07,700);shake=Math.max(shake,6);buzz(40);}}
+ if(P.discLv>0){P.discT-=dt;
+  if(P.discT<=0&&tgt){P.discT=Math.max(1.6,3.4-P.discLv*.35);
+   const n=1+Math.floor(P.discLv/2),base=Math.atan2(tgt.y-P.y,tgt.x-P.x);
+   for(let i=0;i<n;i++){const a=base+(i-(n-1)/2)*.35;
+    discs.push({x:P.x,y:P.y-10,vx:Math.cos(a)*450,vy:Math.sin(a)*450,t:0,back:false,hit:new Set(),spin:0});}
+   beep(1200,.15,'square',.035,600);}}
+ for(const d of discs){d.t+=dt;d.spin+=dt*22;
+  if(!d.back&&d.t>.55){d.back=true;d.hit.clear();}
+  if(d.back){const a=Math.atan2(P.y-10-d.y,P.x-d.x);
+   d.vx+=Math.cos(a)*2600*dt;d.vy+=Math.sin(a)*2600*dt;
+   const sp=Math.hypot(d.vx,d.vy),cap=560;
+   if(sp>cap){d.vx*=cap/sp;d.vy*=cap/sp;}
+   if(Math.hypot(P.x-d.x,P.y-10-d.y)<30)d.done=true;}
+  d.x+=d.vx*dt;d.y+=d.vy*dt;
+  for(const e of enemies){if(e.dead||d.hit.has(e))continue;
+   if((e.x-d.x)**2+(e.y-d.y)**2<(e.r+20)**2){d.hit.add(e);
+    damage(e,P.dmg*(1.7+P.discLv*.55),Math.random()<P.crit);burst(d.x,d.y,'#ffe082',7,150);}}}
+ discs=discs.filter(d=>!d.done&&d.t<3);
+ if(P.makanLv>0){P.makanT-=dt;
+  if(P.makanCharge>0){P.makanCharge-=dt;
+   if(P.makanCharge<=0&&tgt){const a=Math.atan2(tgt.y-P.y,tgt.x-P.x);
+    spirals.push({x:P.x+P.face*22,y:P.y-16,vx:Math.cos(a)*980,vy:Math.sin(a)*980,
+     dmg:P.dmg*(6+P.makanLv*2.2),hit:new Set(),t:.9,spin:0});
+    beep(300,.25,'sawtooth',.06,1400);buzz(35);}}
+  else if(P.makanT<=0&&tgt){P.makanT=Math.max(2,4.2-P.makanLv*.45);P.makanCharge=.35;
+   beep(500,.3,'sine',.05,900);}}
+ for(const sp of spirals){sp.x+=sp.vx*dt;sp.y+=sp.vy*dt;sp.t-=dt;sp.spin+=dt*30;
+  for(const e of enemies){if(e.dead||sp.hit.has(e))continue;
+   if((e.x-sp.x)**2+(e.y-sp.y)**2<(e.r+13)**2){sp.hit.add(e);
+    damage(e,sp.dmg,Math.random()<P.crit);burst(sp.x,sp.y,'#ce93d8',12,220);}}}
+ spirals=spirals.filter(sp=>sp.t>0);
+ if(P.kaiLv>0){P.kaiT-=dt;const rad=76+P.kaiLv*15;
+  if(P.kaiT<=0){P.kaiT=.25;
+   for(const e of enemies.slice()){const dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy)||1;
+    if(d<rad+e.r){damage(e,P.dmg*(.85+P.kaiLv*.5)*.25,false);
+     if(e!==boss){e.x+=dx/d*16;e.y+=dy/d*16;}}}}}
+ if(P.cloneLv>0){P.cloneT-=dt;
+  if(P.cloneT<=0&&tgt){P.cloneT=1/(P.rate*.75);
+   for(let i=0;i<P.cloneLv;i++){const a=time*1.4+i*2.1;
+    const cx=P.x+Math.cos(a)*62,cy=P.y+Math.sin(a)*34-6;
+    const ba=Math.atan2(tgt.y-cy,tgt.x-cx);
+    bullets.push({x:cx,y:cy,vx:Math.cos(ba)*560,vy:Math.sin(ba)*560,
+     pierce:0,bounce:0,hit:new Set(),t:1.1,clone:1,dmgMul:.55});}
+   beep(760,.06,'square',.018,-380);}}
+ for(const bm of beams)bm.t-=dt;
+ beams=beams.filter(bm=>bm.t>0);
+ if(bullets.length>240)bullets.splice(0,bullets.length-240);
+
+ // kaioken aura
+ if(P.kaiLv>0){const rad=76+P.kaiLv*15;
+  ctx.save();ctx.translate(P.x,P.y);
+  const kg=ctx.createRadialGradient(0,0,rad*.35,0,0,rad);
+  kg.addColorStop(0,'rgba(255,80,40,0)');kg.addColorStop(.82,'rgba(255,80,40,.16)');
+  kg.addColorStop(1,'rgba(255,140,40,.4)');
+  ctx.fillStyle=kg;ctx.beginPath();ctx.arc(0,0,rad+Math.sin(time*10)*4,0,6.29);ctx.fill();
+  ctx.strokeStyle='rgba(255,120,50,.75)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,0,rad,0,6.29);ctx.stroke();ctx.restore();}
+ // clones
+ if(P.cloneLv>0)for(let i=0;i<P.cloneLv;i++){const a=time*1.4+i*2.1;
+  ctx.globalAlpha=.55;
+  drawChar('goku',P.x+Math.cos(a)*62,P.y+Math.sin(a)*34-6,62,P.face,0,Math.sin(time*6+i)*3);
+  ctx.globalAlpha=1;}
+ // kamehameha beams
+ for(const bm of beams){const k=bm.t/bm.max;
+  ctx.save();ctx.translate(bm.x,bm.y);ctx.rotate(bm.a);
+  ctx.globalAlpha=Math.min(1,k*2);
+  ctx.shadowColor='#37e0ff';ctx.shadowBlur=26;
+  ctx.fillStyle='rgba(55,180,255,.55)';
+  ctx.fillRect(0,-bm.wid/2,bm.len,bm.wid);
+  ctx.fillStyle='rgba(160,230,255,.9)';
+  ctx.fillRect(0,-bm.wid*.28,bm.len,bm.wid*.56);
+  ctx.fillStyle='#fff';ctx.fillRect(0,-bm.wid*.12,bm.len,bm.wid*.24);
+  ctx.beginPath();ctx.arc(0,0,bm.wid*.62,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.arc(bm.len,0,bm.wid*.8,0,6.29);ctx.fill();
+  ctx.restore();ctx.globalAlpha=1;}
+ // discs
+ for(const d of discs){ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.spin);
+  ctx.shadowColor='#ffe082';ctx.shadowBlur=16;
+  ctx.fillStyle='#fff8e1';ctx.beginPath();ctx.ellipse(0,0,24,8,0,0,6.29);ctx.fill();
+  ctx.fillStyle='#ffd54f';ctx.beginPath();ctx.ellipse(0,0,15,4.5,0,0,6.29);ctx.fill();
+  ctx.restore();}
+ // makankosappo spirals + charge
+ if(P.makanCharge>0){ctx.save();ctx.translate(P.x+P.face*22,P.y-16);
+  ctx.shadowColor='#ce93d8';ctx.shadowBlur=18;ctx.fillStyle='#f3e5f5';
+  ctx.beginPath();ctx.arc(0,0,7+(0.35-P.makanCharge)*26,0,6.29);ctx.fill();ctx.restore();}
+ for(const sp of spirals){ctx.save();ctx.translate(sp.x,sp.y);
+  ctx.rotate(Math.atan2(sp.vy,sp.vx));
+  ctx.shadowColor='#ce93d8';ctx.shadowBlur=16;
+  ctx.strokeStyle='#e1bee7';ctx.lineWidth=4;ctx.beginPath();
+  for(let i=0;i<=14;i++){const px=-i*4,py=Math.sin(sp.spin+i*.9)*7;
+   i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.stroke();ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.arc(6,0,7,0,6.29);ctx.fill();ctx.restore();}
  // bullets
  for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;
   for(const e of enemies){if(e.dead||b.hit.has(e))continue;
    if((e.x-b.x)**2+(e.y-b.y)**2<(e.r+9)**2){b.hit.add(e);
-    const crit=Math.random()<P.crit;damage(e,P.dmg*(crit?2.5:1),crit);burst(b.x,b.y,'#7ee7ff',6,130);
+    const crit=Math.random()<P.crit;damage(e,P.dmg*(b.dmgMul||1)*(crit?2.5:1),crit);burst(b.x,b.y,'#7ee7ff',6,130);
     if(b.bounce>0){let nb=null,nd=240*240;
      for(const o of enemies){if(o.dead||b.hit.has(o))continue;const d=(o.x-b.x)**2+(o.y-b.y)**2;if(d<nd){nd=d;nb=o;}}
      if(nb){const a=Math.atan2(nb.y-b.y,nb.x-b.x);b.vx=Math.cos(a)*560;b.vy=Math.sin(a)*560;b.bounce--;b.t=Math.max(b.t,.5);continue;}}
