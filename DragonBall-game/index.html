@@ -35,7 +35,9 @@
 
   /* ---------- HUD ---------- */
   #ui-layer{position:absolute;top:calc(10px + var(--sat));left:calc(14px + var(--sal));z-index:10;
-    pointer-events:none;color:#fff;text-shadow:2px 2px 4px rgba(0,0,0,.75);}
+    pointer-events:none;color:#fff;text-shadow:2px 2px 4px rgba(0,0,0,.85);
+    background:rgba(4,26,24,.52);border:1.5px solid rgba(255,215,0,.35);border-radius:16px;
+    padding:8px 14px 10px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
   #ui-layer h1{margin:0;font-size:clamp(15px,3.4vw,24px);color:var(--gold);font-style:italic;font-weight:900;letter-spacing:.5px;}
   #ui-layer .stat{margin:2px 0;font-weight:800;font-size:clamp(14px,3vw,19px);}
   #combo{color:#7df9ff;}
@@ -44,10 +46,11 @@
     background:rgba(0,0,0,.45);color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   .iconbtn:active{transform:scale(.92);}
 
-  #instruction{position:absolute;left:0;right:0;bottom:calc(96px + var(--sab));z-index:10;text-align:center;
-    font-size:clamp(16px,4vw,21px);color:var(--gold);font-weight:900;pointer-events:none;
-    text-shadow:2px 2px 0 #000,0 0 14px rgba(0,0,0,.6);animation:pulse .8s infinite alternate;padding:0 16px;}
-  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.045)}}
+  #instruction{position:absolute;left:50%;bottom:calc(96px + var(--sab));z-index:10;text-align:center;
+    font-size:clamp(16px,4vw,21px);color:var(--gold);font-weight:900;pointer-events:none;white-space:nowrap;
+    background:rgba(4,26,24,.58);border:1.5px solid rgba(255,215,0,.45);border-radius:99px;
+    text-shadow:2px 2px 0 #000;animation:pulseC .8s infinite alternate;padding:8px 22px;}
+  @keyframes pulseC{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.045)}}
 
   #aim-chip{position:absolute;left:calc(14px + var(--sal));bottom:calc(18px + var(--sab));z-index:10;display:none;
     background:rgba(0,0,0,.55);border:2px solid rgba(255,215,0,.8);border-radius:14px;color:#fff;
@@ -171,7 +174,8 @@ let isAiming=false, aimAngle=-45*Math.PI/180, aimPower=70;
 let timeScale=1, slowmoFrames=0;
 let combo=0, milestone=0, flightFrames=0, stillFrames=0;
 let skillLeft=SKILL_CHARGES, skillCd=0;
-let zoom=1, targetZoom=1, chargeT=0, beamT=0, hitZoomT=0;
+let zoom=1, targetZoom=1, chargeT=0, beamT=0, hitZoomT=0, hitstopT=0;
+let impactFx=[];
 let highScore = parseInt(localStorage.getItem('dbzNamekHS')||'0',10)||0;
 highScoreEl.textContent = highScore;
 
@@ -228,6 +232,7 @@ async function loadAssets(){
     loadFill.style.width=(done/ASSET_DEFS.length*100)+'%';
     loadProgress.textContent=`${done} / ${ASSET_DEFS.length}`;
   }));
+  prepareVisibility();
   if(failed.length===ASSET_DEFS.length){
     loadError.textContent='圖片全部載入失敗，可能是網路問題。按下方按鈕重新載入，或直接用簡易畫面開打。';
     loadError.style.display='block'; retryLoadBtn.style.display='block';
@@ -245,6 +250,40 @@ async function loadAssets(){
   initGame();
 }
 retryLoadBtn.addEventListener('click',()=>{ loadAttempt++; loadAssets(); });
+
+/* ---------- 可視性預處理：背景降噪 + 人物描邊剪影 ---------- */
+const OUTLINES={};
+function muteImage(img,sat,bri,overlay){
+  if(!img) return img;
+  try{
+    const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+    const g=c.getContext('2d');
+    g.filter=`saturate(${sat}) brightness(${bri}) contrast(0.92)`;
+    g.drawImage(img,0,0); g.filter='none';
+    g.globalCompositeOperation='source-atop'; g.fillStyle=overlay; g.fillRect(0,0,c.width,c.height);
+    return c;
+  }catch(e){ return img; }
+}
+function makeOutline(img){
+  if(!img) return null;
+  try{
+    const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+    const g=c.getContext('2d');
+    g.drawImage(img,0,0);
+    g.globalCompositeOperation='source-in'; g.fillStyle='rgba(8,18,28,0.92)';
+    g.fillRect(0,0,c.width,c.height);
+    return c;
+  }catch(e){ return null; }
+}
+function prepareVisibility(){
+  // 背景退後：天空/山/場景物件降飽和壓暗加霧，地面稍降，讓前景人物跳出來
+  assets.sky      = muteImage(assets.sky,     0.52,0.74,'rgba(10,52,50,0.30)');
+  assets.mountains= muteImage(assets.mountains,0.48,0.68,'rgba(8,44,44,0.38)');
+  assets.objects  = muteImage(assets.objects, 0.55,0.72,'rgba(10,48,46,0.30)');
+  assets.ground   = muteImage(assets.ground,  0.72,0.82,'rgba(8,40,36,0.18)');
+  for(const k of ['gohan_charge','gohan_fire','goku_attack','vegeta_attack','frieza_v2'])
+    OUTLINES[k]=makeOutline(assets[k]);
+}
 
 /* 精靈圖切割（比例座標；內縮 3.5% 避免切到相鄰格） */
 const SPRITES={
@@ -324,7 +363,7 @@ function placeStart(resetCam=true){
 /* ---------- 場景物件：程序生成，無限延伸 ---------- */
 function hashRand(n){ let x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); }
 function sceneryAt(i){
-  const spacing=460, base=i*spacing;
+  const spacing=640, base=i*spacing;
   const r1=hashRand(i), r2=hashRand(i+999), r3=hashRand(i+555);
   return { x:base+r1*260, type:r2<0.68?'tree':'house', scale:0.8+r3*0.45 };
 }
@@ -360,7 +399,7 @@ function resetGame(){
   flightFrames=0; stillFrames=0; shake=0;
   skillLeft=SKILL_CHARGES; skillCd=0;
   isAiming=false; aimAngle=-45*Math.PI/180; aimPower=70;
-  zoom=1; targetZoom=1; chargeT=0; beamT=0; hitZoomT=0; batter.recoil=0; player.squash=0;
+  zoom=1; targetZoom=1; chargeT=0; beamT=0; hitZoomT=0; hitstopT=0; impactFx=[]; batter.recoil=0; player.squash=0;
   gameState='IDLE';
   scoreEl.textContent='0'; comboEl.style.display='none';
   resultEl.style.display='none';
@@ -385,7 +424,7 @@ function launch(){
   createShockwave(player.x,player.y,'rgba(255,215,0,1)');
   createExplosion(player.x,player.y,'#ffff00',1,46);
   shake=Math.max(shake,10); sfx.launch(); sfx.skill(); vibrate([40,30,70]);
-  beamT=34; batter.recoil=26; targetZoom=1;
+  beamT=42; hitstopT=4; batter.recoil=26; targetZoom=1;
 }
 
 function useSkill(){
@@ -469,7 +508,8 @@ function checkHits(){
         createShockwave(player.x,player.y,'rgba(0,191,255,1)');
         toast('達爾反擊！連擊 ×'+combo);
       }
-      shake=Math.max(shake,9); sfx.hit(true); vibrate(55); hitZoomT=26; player.squashVel+=0.55; player.angVel+=(it.type==='GOKU'?0.16:-0.20);
+      shake=Math.max(shake,9); sfx.hit(true); vibrate(55); hitZoomT=38; hitstopT=6; player.squashVel+=0.55;
+      impactFx.push({x:player.x,y:player.y,t:0,color:it.type==='GOKU'?'#ffb74d':'#4fc3f7'}); player.angVel+=(it.type==='GOKU'?0.16:-0.20);
       stillFrames=0;
     }
   }
@@ -492,24 +532,26 @@ function loop(ts){
 
   if(gameState==='WINDUP'){
     // 蓄氣特寫：鏡頭拉近、氣焰粒子、地面震動（約 0.9 秒，可點按跳過）
-    chargeT+=dtF/54;
+    chargeT+=dtF/69;
     batter.anim=Math.min(0.62,chargeT*0.62);
-    targetZoom=1+Math.min(1,chargeT)*0.55;
+    targetZoom=1+Math.min(1,chargeT)*0.72;
     shake=Math.max(shake,chargeT*1.6);
     if(Math.random()<0.85){ // 上升氣焰
       particles.push({x:batter.x+(Math.random()-.5)*70,y:groundY+6,
         vx:(Math.random()-.5)*2,vy:-(5+Math.random()*8),life:1,
         color:Math.random()<.5?'#ffd700':'#ff8c00',w:4+Math.random()*7,rot:Math.random()*3});
     }
-    if(Math.floor(chargeT*54)%9===0) createShockwave(batter.x,groundY,'rgba(255,215,0,.8)');
+    if(Math.floor(chargeT*69)%10===0) createShockwave(batter.x,groundY,'rgba(255,215,0,.8)');
     updateFx(dtF);
     if(chargeT>=1) launch();
   }
   // 鏡頭縮放平滑（特寫/撞擊脈衝/慢動作拉近）
   if(gameState==='FLYING'){
-    if(beamT>0){ beamT-=dtF; targetZoom=1.35; timeScale=Math.min(timeScale,0.35); }
-    else if(hitZoomT>0){ hitZoomT-=dtF; targetZoom=1.45; }
-    else targetZoom=(timeScale<0.6)?1.32:1;
+    if(beamT>0){ beamT-=dtF; targetZoom=1.5; timeScale=Math.min(timeScale,0.35); }
+    else if(hitZoomT>0){ hitZoomT-=dtF; targetZoom=1.62; }
+    else if(timeScale<0.6) targetZoom=1.45;
+    else { const sp=Math.hypot(player.vx,player.vy);   // 快時拉遠看路、慢時拉近看動作
+      targetZoom=Math.max(0.88,Math.min(1.12,1.14-sp*0.0035)); }
   }
   zoom+=(targetZoom-zoom)*Math.min(1,0.10*dtF);
   if(batter.recoil>0) batter.recoil=Math.max(0,batter.recoil-1.6*dtF);
@@ -519,7 +561,9 @@ function loop(ts){
   player.squash=Math.max(-0.45,Math.min(1,player.squash));
 
   if(gameState==='FLYING'){
-    const dt=dtF*timeScale;
+    let dt=dtF*timeScale;
+    if(hitstopT>0){ hitstopT-=dtF; dt*=0.04; }   // 頓幀：撞擊/發射瞬間短暫凍結，看清姿勢
+
     flightFrames+=dtF;
     if(skillCd>0){ skillCd-=dtF; if(skillCd<=0) updateSkillBtn(); }
     // 飛行太久強制收尾，避免停不下來
@@ -570,7 +614,7 @@ function loop(ts){
 
   // 鏡頭跟隨（含垂直，飛太高也看得到）
   const lookX=gameState==='FLYING'?Math.max(-90,Math.min(190,player.vx*2.6)):0; // 落點預判
-  const targetX=Math.max(0,player.x+lookX-W*0.30);
+  const targetX=Math.max(0,player.x+lookX-W*0.36);
   const kX=timeScale<1?0.10:0.20;
   camVelX+=(targetX-cameraX)*kX*dtF; camVelX*=Math.pow(0.72,dtF); cameraX+=camVelX*dtF; // 慣性平滑
   const targetY=Math.min(0,player.y+player.vy*3-H*0.38);
@@ -589,8 +633,17 @@ function drawSprite(key,x,y,flip,rotation,size,alpha,sx,sy,centerAnchor){
     ctx.save(); ctx.translate(x,y); if(rotation) ctx.rotate(rotation);
     ctx.scale((flip||1)*(sx||1),sy||1);
     if(alpha!==undefined) ctx.globalAlpha=alpha;
-    const h=size, w=h*v2.width/v2.height;
-    ctx.drawImage(v2,-w/2,centerAnchor?-h/2:-h,w,h);
+    const h=size, w=h*v2.width/v2.height, top=centerAnchor?-h/2:-h;
+    const ol=OUTLINES[V2MAP[key]];
+    if(ol){ // 深色描邊：剪影 8 向偏移，把人物從背景切出來
+      const d=Math.max(2.5,size*0.020);
+      ctx.save(); ctx.globalAlpha=(alpha!==undefined?alpha:1)*0.85;
+      for(let a=0;a<8;a++){ const an=a*Math.PI/4;
+        ctx.drawImage(ol,-w/2+Math.cos(an)*d,top+Math.sin(an)*d,w,h); }
+      ctx.restore();
+    }
+    ctx.shadowColor='rgba(0,0,0,.45)'; ctx.shadowBlur=14; ctx.shadowOffsetY=5;
+    ctx.drawImage(v2,-w/2,top,w,h);
     ctx.restore(); return;
   }
   const img=assets.sprites;
@@ -617,22 +670,22 @@ function tileLayer(img,parallax,drawH,yBottom){
   if(!img) return;
   const scale=drawH/img.height, dw=img.width*scale;
   let off=-((cameraX*parallax)%dw); if(off>0) off-=dw;
-  for(let x=off;x<W;x+=dw) ctx.drawImage(img,x,yBottom-drawH,dw,drawH);
+  for(let x=off-W*0.4;x<W*1.4;x+=dw) ctx.drawImage(img,x,yBottom-drawH,dw,drawH);
 }
 function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const shX=shake?(Math.random()-.5)*shake:0, shY=shake?(Math.random()-.5)*shake:0;
   ctx.translate(shX,shY);
-  if(zoom>1.001){ const fx=W*0.36, fy=H*0.58;
+  if(Math.abs(zoom-1)>0.001){ const fx=W*0.36, fy=H*0.58;
     ctx.translate(fx,fy); ctx.scale(zoom,zoom); ctx.translate(-fx,-fy); }
 
   // 天空
   const grad=ctx.createLinearGradient(0,0,0,H);
-  grad.addColorStop(0,'#7fd4c1'); grad.addColorStop(0.7,'#c8f2df'); grad.addColorStop(1,'#e8f9e9');
-  ctx.fillStyle=grad; ctx.fillRect(-20,-20,W+40,H+40);
-  tileLayer(assets.sky,0.08,H*1.02,H-cameraY*0.15);
+  grad.addColorStop(0,'#3d8a7c'); grad.addColorStop(0.7,'#6fb3a0'); grad.addColorStop(1,'#93c4ae');
+  ctx.fillStyle=grad; ctx.fillRect(-W*0.4,-H*0.4,W*1.8,H*1.8);
+  tileLayer(assets.sky,0.04,H*1.02,H-cameraY*0.15);
   // 山脈
-  if(assets.mountains) tileLayer(assets.mountains,0.30,H*0.46,groundY-cameraY*0.45+46);
+  if(assets.mountains) tileLayer(assets.mountains,0.17,H*0.46,groundY-cameraY*0.45+46);
   else{
     ctx.fillStyle='rgba(46,125,90,.55)'; ctx.beginPath();
     const off=-(cameraX*0.3%360);
@@ -645,17 +698,19 @@ function draw(){
 
   ctx.save(); ctx.translate(-cameraX,-cameraY);
   // 場景裝飾（樹/房子）
-  const i0=Math.floor((cameraX-300)/460), i1=Math.ceil((cameraX+W+300)/460);
+  const i0=Math.floor((cameraX-400)/640), i1=Math.ceil((cameraX+W+400)/640);
   for(let i=i0;i<=i1;i++){
     const s=sceneryAt(i);
     if(s.x<cameraX-260||s.x>cameraX+W+260) continue;
     const img=assets.objects;
     if(img){
       const [fx,fy,fw,fh]=SCENERY[s.type];
-      let dw=170*s.scale, dh=170*s.scale;
+      let dw=128*s.scale, dh=128*s.scale;
       if(s.type==='house'){ dw*=1.25; dh*=0.62; }
+      ctx.save(); ctx.globalAlpha=0.52;   // 場景物件退後，不跟人物搶眼
       ctx.drawImage(img,fx*img.width,fy*img.height,fw*img.width,fh*img.height,
                     s.x-dw/2,groundY+16-dh,dw,dh);
+      ctx.restore();
     }else if(s.type==='tree'){
       ctx.fillStyle='#6d4c41'; ctx.fillRect(s.x-6,groundY-70*s.scale,12,86*s.scale);
       ctx.fillStyle='#2e9e6b'; ctx.beginPath();
@@ -669,10 +724,16 @@ function draw(){
   if(assets.ground){
     const img=assets.ground, tileH=groundH*3.4, tileW=tileH*(img.width/img.height);
     let off=-(cameraX%tileW); if(off>0) off-=tileW;
-    for(let x=off;x<W;x+=tileW) ctx.drawImage(img,x,gy+groundH-tileH+8,tileW,tileH);
+    for(let x=off-W*0.4;x<W*1.4;x+=tileW) ctx.drawImage(img,x,gy+groundH-tileH+8,tileW,tileH);
   }
-  ctx.fillStyle='#43a35f'; ctx.fillRect(-20,gy,W+40,H-gy+20);
-  ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(-20,gy,W+40,4);
+  ctx.fillStyle='#2e7d4f'; ctx.fillRect(-W*0.4,gy,W*1.8,H-gy+H*0.4);
+  ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fillRect(-W*0.4,gy,W*1.8,4);
+
+  // 霧化遮罩：壓暗遠景、凸顯前景人物
+  const fog=ctx.createLinearGradient(0,0,0,H);
+  fog.addColorStop(0,'rgba(6,34,36,0.20)'); fog.addColorStop(0.55,'rgba(6,34,36,0.06)');
+  fog.addColorStop(1,'rgba(4,26,26,0.16)');
+  ctx.fillStyle=fog; ctx.fillRect(-W*0.4,-H*0.4,W*1.8,H*1.8);
 
   ctx.save(); ctx.translate(-cameraX,-cameraY);
   // 距離標示
@@ -722,8 +783,8 @@ function draw(){
   const pb=easeInOut(Math.max(0,Math.min(1,poseBlend)));
   const crouch=gameState==='WINDUP'?easeOutBack(Math.min(1,chargeT))*0.10:0;
   const lean=pb*0.16-batter.recoil*0.004;
-  if(pb<0.98) drawSprite('gohan_idle',batter.x-batter.recoil+bShake,batter.y,1,lean-crouch*0.4,182,1-pb,1+crouch*0.7,1-crouch);
-  if(pb>0.02) drawSprite('gohan_attack',batter.x-batter.recoil+bShake+pb*16,batter.y,1,lean,182,pb,1+pb*0.06,1-pb*0.03);
+  if(pb<0.98) drawSprite('gohan_idle',batter.x-batter.recoil+bShake,batter.y,1,lean-crouch*0.4,208,1-pb,1+crouch*0.7,1-crouch);
+  if(pb>0.02) drawSprite('gohan_attack',batter.x-batter.recoil+bShake+pb*16,batter.y,1,lean,208,pb,1+pb*0.06,1-pb*0.03);
   if(beamT>0){ // 龜派氣功光束：悟飯雙手 -> 弗利札
     const bx=batter.x+64, by=groundY-84;
     ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
@@ -751,20 +812,42 @@ function draw(){
       ctx.fillStyle=g; ctx.beginPath(); ctx.arc(it.x,groundY+it.yOff-70,86,0,Math.PI*2); ctx.fill();
     }
     const lunge=easeOutBack(Math.min(1,it.anim))*26;
-    drawSprite(key,it.x+(it.type==='GOKU'?lunge:-lunge),groundY+it.yOff,it.type==='GOKU'?1:-1,-easeOutBack(Math.min(1,it.anim))*0.10,172);
+    drawSprite(key,it.x+(it.type==='GOKU'?lunge:-lunge),groundY+it.yOff,it.type==='GOKU'?1:-1,-easeOutBack(Math.min(1,it.anim))*0.10,196);
   }
   // 弗利札影子 + 殘影
   ctx.fillStyle='rgba(0,0,0,.3)';
   ctx.beginPath(); ctx.ellipse(player.x,groundY+6,22,6,0,0,Math.PI*2); ctx.fill();
+  ctx.save(); ctx.globalCompositeOperation='lighter';
   for(const t of trail){
-    ctx.fillStyle=`rgba(255,240,180,${t.life*0.30})`;
-    ctx.beginPath(); ctx.arc(t.x,t.y,20*t.life+4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=`rgba(206,147,255,${t.life*0.34})`;
+    ctx.beginPath(); ctx.arc(t.x,t.y,26*t.life+5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=`rgba(255,255,255,${t.life*0.30})`;
+    ctx.beginPath(); ctx.arc(t.x,t.y,12*t.life+3,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+  // 撞擊放射線：標示接觸點
+  for(let i=impactFx.length-1;i>=0;i--){ const f=impactFx[i]; f.t+=0.06;
+    if(f.t>=1){ impactFx.splice(i,1); continue; }
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    ctx.strokeStyle=f.color; ctx.lineCap='round';
+    for(let a=0;a<12;a++){ const an=a*Math.PI/6+f.t*0.4;
+      const r0=34+f.t*90, r1=r0+44*(1-f.t)+14;
+      ctx.globalAlpha=(1-f.t)*0.95; ctx.lineWidth=5*(1-f.t)+1.5;
+      ctx.beginPath();
+      ctx.moveTo(f.x+Math.cos(an)*r0,f.y+Math.sin(an)*r0);
+      ctx.lineTo(f.x+Math.cos(an)*r1,f.y+Math.sin(an)*r1); ctx.stroke(); }
+    ctx.globalAlpha=(1-f.t)*0.8; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(f.x,f.y,40+f.t*110,0,Math.PI*2); ctx.stroke();
+    ctx.restore(); ctx.globalAlpha=1;
   }
   // 弗利札以圖中心為旋轉軸心原地自轉（不繞腳底錨點晃圈），壓扁回彈同樣以中心為基準
-  const friezaCY=player.y-14; // 圖高152、原腳底錨點 player.y+62 -> 中心 player.y-14，靜止時位置不變
+  const friezaCY=player.y-24;
+  const fg=ctx.createRadialGradient(player.x,friezaCY,10,player.x,friezaCY,118);
+  fg.addColorStop(0,'rgba(225,190,231,.42)'); fg.addColorStop(1,'rgba(225,190,231,0)');
+  ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(player.x,friezaCY,118,0,Math.PI*2); ctx.fill(); // 圖高172、腳底錨點 player.y+62 -> 中心 player.y-24，靜止時位置不變
   ctx.save(); ctx.translate(player.x,friezaCY);
   ctx.scale(1+player.squash*0.30,1-player.squash*0.34); ctx.translate(-player.x,-friezaCY);
-  drawSprite('frieza',player.x,friezaCY,1,player.rotation,152,undefined,1,1,true);
+  drawSprite('frieza',player.x,friezaCY,1,player.rotation,172,undefined,1,1,true);
   ctx.restore();
   // 速度線
   const speed=Math.hypot(player.vx,player.vy);
