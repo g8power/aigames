@@ -171,11 +171,12 @@ let isAiming=false, aimAngle=-45*Math.PI/180, aimPower=70;
 let timeScale=1, slowmoFrames=0;
 let combo=0, milestone=0, flightFrames=0, stillFrames=0;
 let skillLeft=SKILL_CHARGES, skillCd=0;
+let zoom=1, targetZoom=1, chargeT=0, beamT=0, hitZoomT=0;
 let highScore = parseInt(localStorage.getItem('dbzNamekHS')||'0',10)||0;
 highScoreEl.textContent = highScore;
 
-const player={r:30,x:0,y:0,vx:0,vy:0,rotation:0,startX:0};
-const batter={x:0,y:0,anim:0};
+const player={r:30,x:0,y:0,vx:0,vy:0,rotation:0,startX:0,squash:0};
+const batter={x:0,y:0,anim:0,recoil:0};
 let items=[], nextSpawnX=0, particles=[], shockwaves=[], trail=[];
 
 /* ---------- 資源載入：進度 / 逾時 / 重試 / 降採樣快取 ---------- */
@@ -351,6 +352,7 @@ function resetGame(){
   flightFrames=0; stillFrames=0; shake=0;
   skillLeft=SKILL_CHARGES; skillCd=0;
   isAiming=false; aimAngle=-45*Math.PI/180; aimPower=70;
+  zoom=1; targetZoom=1; chargeT=0; beamT=0; hitZoomT=0; batter.recoil=0; player.squash=0;
   gameState='IDLE';
   scoreEl.textContent='0'; comboEl.style.display='none';
   resultEl.style.display='none';
@@ -374,7 +376,8 @@ function launch(){
   skillBtn.style.display='block'; updateSkillBtn();
   createShockwave(player.x,player.y,'rgba(255,215,0,1)');
   createExplosion(player.x,player.y,'#ffff00',1,46);
-  shake=Math.max(shake,7); sfx.launch(); vibrate(35);
+  shake=Math.max(shake,10); sfx.launch(); sfx.skill(); vibrate([40,30,70]);
+  beamT=34; batter.recoil=26; targetZoom=1;
 }
 
 function useSkill(){
@@ -458,7 +461,7 @@ function checkHits(){
         createShockwave(player.x,player.y,'rgba(0,191,255,1)');
         toast('達爾反擊！連擊 ×'+combo);
       }
-      shake=Math.max(shake,8); sfx.hit(true); vibrate(55);
+      shake=Math.max(shake,9); sfx.hit(true); vibrate(55); hitZoomT=26; player.squash=1;
       stillFrames=0;
     }
   }
@@ -480,9 +483,29 @@ function loop(ts){
   if(gameState==='PAUSED'||gameState==='LOADING') return;
 
   if(gameState==='WINDUP'){
-    batter.anim+=0.11*dtF;
-    if(batter.anim>=0.62) launch();
+    // 蓄氣特寫：鏡頭拉近、氣焰粒子、地面震動（約 0.9 秒，可點按跳過）
+    chargeT+=dtF/54;
+    batter.anim=Math.min(0.62,chargeT*0.62);
+    targetZoom=1+Math.min(1,chargeT)*0.55;
+    shake=Math.max(shake,chargeT*3.2);
+    if(Math.random()<0.85){ // 上升氣焰
+      particles.push({x:batter.x+(Math.random()-.5)*70,y:groundY+6,
+        vx:(Math.random()-.5)*2,vy:-(5+Math.random()*8),life:1,
+        color:Math.random()<.5?'#ffd700':'#ff8c00',w:4+Math.random()*7,rot:Math.random()*3});
+    }
+    if(Math.floor(chargeT*54)%9===0) createShockwave(batter.x,groundY,'rgba(255,215,0,.8)');
+    updateFx(dtF);
+    if(chargeT>=1) launch();
   }
+  // 鏡頭縮放平滑（特寫/撞擊脈衝/慢動作拉近）
+  if(gameState==='FLYING'){
+    if(beamT>0){ beamT-=dtF; targetZoom=1.35; timeScale=Math.min(timeScale,0.35); }
+    else if(hitZoomT>0){ hitZoomT-=dtF; targetZoom=1.45; }
+    else targetZoom=(timeScale<0.6)?1.32:1;
+  }
+  zoom+=(targetZoom-zoom)*Math.min(1,0.10*dtF);
+  if(batter.recoil>0) batter.recoil=Math.max(0,batter.recoil-1.6*dtF);
+  if(player.squash>0) player.squash=Math.max(0,player.squash-0.06*dtF);
 
   if(gameState==='FLYING'){
     const dt=dtF*timeScale;
@@ -497,7 +520,7 @@ function loop(ts){
     if(player.y>=floorY){
       player.y=floorY;
       if(Math.abs(player.vy)>3.2){
-        sfx.bounce(Math.abs(player.vy));
+        sfx.bounce(Math.abs(player.vy)); player.squash=Math.min(1,Math.abs(player.vy)/16);
         createExplosion(player.x,groundY,'#a5d6a7',0,10);
         player.vy*=-BOUNCE;
         if(Math.abs(player.vy)<2.4) player.vy=0;
@@ -574,6 +597,8 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const shX=shake?(Math.random()-.5)*shake:0, shY=shake?(Math.random()-.5)*shake:0;
   ctx.translate(shX,shY);
+  if(zoom>1.001){ const fx=W*0.36, fy=H*0.58;
+    ctx.translate(fx,fy); ctx.scale(zoom,zoom); ctx.translate(-fx,-fy); }
 
   // 天空
   const grad=ctx.createLinearGradient(0,0,0,H);
@@ -637,7 +662,30 @@ function draw(){
   // 預測軌跡
   if(gameState==='IDLE'&&isAiming) drawTrajectory();
   // 悟飯
-  drawSprite(batter.anim>=0.4?'gohan_attack':'gohan_idle',batter.x,batter.y,1,0,150);
+  if(gameState==='WINDUP'){ // 蓄氣光暈
+    const ag=ctx.createRadialGradient(batter.x,groundY-70,8,batter.x,groundY-70,120+chargeT*70);
+    ag.addColorStop(0,'rgba(255,240,160,.75)'); ag.addColorStop(0.55,'rgba(255,167,38,.35)');
+    ag.addColorStop(1,'rgba(255,167,38,0)');
+    ctx.fillStyle=ag; ctx.beginPath(); ctx.arc(batter.x,groundY-70,120+chargeT*70,0,Math.PI*2); ctx.fill();
+  }
+  const bShake=gameState==='WINDUP'?(Math.random()-.5)*chargeT*7:0;
+  drawSprite(batter.anim>=0.4?'gohan_attack':'gohan_idle',
+             batter.x-batter.recoil+bShake,batter.y,1,-batter.recoil*0.004,150);
+  if(beamT>0){ // 龜派氣功光束：悟飯雙手 -> 弗利札
+    const bx=batter.x+52, by=groundY-82;
+    ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
+    const bg=ctx.createLinearGradient(bx,by,player.x,player.y);
+    bg.addColorStop(0,'rgba(255,255,255,.95)'); bg.addColorStop(0.4,'rgba(125,249,255,.9)');
+    bg.addColorStop(1,'rgba(41,182,246,.15)');
+    ctx.strokeStyle=bg;
+    ctx.lineWidth=34*(beamT/34)+6; ctx.globalAlpha=0.55;
+    ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(player.x,player.y); ctx.stroke();
+    ctx.lineWidth=15*(beamT/34)+3; ctx.globalAlpha=0.95;
+    ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(player.x,player.y); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.arc(bx,by,20+Math.random()*7,0,Math.PI*2); ctx.fill();
+    ctx.restore(); ctx.globalAlpha=1;
+  }
   // 夥伴
   for(const it of items){
     if(it.x<cameraX-220||it.x>cameraX+W+220) continue;
@@ -658,7 +706,10 @@ function draw(){
     ctx.fillStyle=`rgba(255,240,180,${t.life*0.30})`;
     ctx.beginPath(); ctx.arc(t.x,t.y,20*t.life+4,0,Math.PI*2); ctx.fill();
   }
+  ctx.save(); ctx.translate(player.x,player.y+52);
+  ctx.scale(1+player.squash*0.28,1-player.squash*0.30); ctx.translate(-player.x,-(player.y+52));
   drawSprite('frieza',player.x,player.y+52,1,player.rotation,132);
+  ctx.restore();
   // 速度線
   const speed=Math.hypot(player.vx,player.vy);
   if(gameState==='FLYING'&&speed>42){
@@ -738,6 +789,8 @@ function updateAim(clientX,clientY){
 }
 canvas.addEventListener('pointerdown',e=>{
   ensureAudio();
+  if(gameState==='WINDUP'){ chargeT=1; launch(); return; }  // 點按跳過蓄氣特寫
+  if(gameState==='FLYING'&&beamT>0){ beamT=0; targetZoom=1; return; } // 跳過發射特寫
   if(gameState!=='IDLE') return;
   aimPointerId=e.pointerId; isAiming=true;
   canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);
@@ -750,7 +803,7 @@ canvas.addEventListener('pointermove',e=>{
 function endAim(e){
   if(!isAiming||e.pointerId!==aimPointerId) return;
   isAiming=false; aimPointerId=null; aimChip.style.display='none';
-  if(gameState==='IDLE'){ gameState='WINDUP'; batter.anim=0; }
+  if(gameState==='IDLE'){ gameState='WINDUP'; batter.anim=0; chargeT=0; sfx.skill(); }
 }
 canvas.addEventListener('pointerup',endAim);
 canvas.addEventListener('pointercancel',e=>{
