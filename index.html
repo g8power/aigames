@@ -1,311 +1,274 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>G8Power AI Game Center</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Noto+Sans+TC:wght@400;700&display=swap');
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>G8Power AI Game Station</title>
+<style>
+  :root{--bg:#0f172a;--card:rgba(255,255,255,.1);--primary:#6a11cb}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:#fff;min-height:100dvh;overflow-x:hidden}
+  body.game-mode{overflow:hidden}
+  .background-animation{position:fixed;inset:0;z-index:-2;background:linear-gradient(-45deg,#ee7752,#e73c7e,#23a6d5,#23d5ab);background-size:400% 400%;animation:gradientBG 15s ease infinite;opacity:.8}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:-1}
+  @keyframes gradientBG{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  #main-content{display:flex;flex-direction:column;align-items:center;width:100%;transition:opacity .35s ease,transform .35s ease}
+  #main-content.leaving{opacity:0;transform:scale(.985)}
+  header{text-align:center;padding:56px 20px 34px;animation:fadeInDown .8s ease-out}
+  h1{font-size:clamp(2.3rem,8vw,3.5rem);letter-spacing:2px;font-weight:900;background:linear-gradient(to right,#fff,#a5f3fc);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 4px 15px rgba(0,0,0,.25);margin-bottom:10px}
+  p.subtitle{font-size:1.1rem;color:#e2e8f0}
+  .game-container{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;width:min(94%,1200px);padding:16px;margin-bottom:56px}
+  .game-card{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:26px 20px;cursor:pointer;color:#fff;text-align:center;font:inherit;display:flex;flex-direction:column;align-items:center;opacity:0;animation:popIn .5s forwards;transition:transform .3s,background .3s,box-shadow .3s}
+  .game-card:hover,.game-card:focus-visible{transform:translateY(-10px) scale(1.02);background:rgba(255,255,255,.16);box-shadow:0 20px 40px rgba(0,0,0,.4);outline:none}
+  .game-card:active{transform:scale(.97)}
+  @keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+  .icon-wrapper{width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.8rem;margin-bottom:16px;transition:transform .35s}
+  .game-card:hover .icon-wrapper{transform:rotate(12deg) scale(1.1)}
+  .game-title{font-size:1.4rem;font-weight:800;margin-bottom:8px;word-break:break-word}
+  .game-desc{font-size:.95rem;color:rgba(255,255,255,.85);line-height:1.55;margin-bottom:18px;flex-grow:1}
+  .play-btn{background:#fff;color:var(--bg);padding:10px 26px;border-radius:50px;font-weight:800;font-size:.92rem}
+  .game-card:hover .play-btn{background:var(--primary);color:#fff}
+  .loading{font-size:1.2rem;margin:44px 16px;text-align:center;color:#e2e8f0}
+  .spinner{width:42px;height:42px;margin:0 auto 16px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  footer{margin-top:auto;padding:20px;color:rgba(255,255,255,.55);font-size:.85rem;text-align:center}
+  @keyframes fadeInDown{from{opacity:0;transform:translateY(-26px)}to{opacity:1;transform:none}}
 
-        :root {
-            --bg-dark: #0f172a;
-            --card-bg: rgba(255, 255, 255, 0.1);
-            --text-color: #ffffff;
-            --primary-color: #6a11cb;
-        }
+  /* ===== 遊戲層 ===== */
+  #game-layer{position:fixed;inset:0;background:#000;z-index:9999;display:none;opacity:0;transition:opacity .3s ease}
+  #game-layer.open{display:block}
+  #game-layer.visible{opacity:1}
+  #game-frame{width:100%;height:100%;border:0;display:block;background:#000}
+  #game-loading{position:absolute;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 50% 38%,#27356e,#070b1d 72%);text-align:center;padding:24px;transition:opacity .3s}
+  #game-loading.hidden{opacity:0;pointer-events:none}
+  #game-loading .big-icon{font-size:64px;animation:bounce 1s ease-in-out infinite}
+  #game-loading .load-title{font-size:24px;font-weight:900;margin-top:8px}
+  #game-loading .load-sub{color:rgba(255,255,255,.75)}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  .floating-back-btn{position:absolute;z-index:10002;top:calc(env(safe-area-inset-top,0px) + 12px);left:calc(env(safe-area-inset-left,0px) + 12px);min-height:48px;padding:11px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(5,8,25,.62);color:#fff;font:inherit;font-weight:900;font-size:1rem;display:flex;align-items:center;gap:7px;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 6px 22px rgba(0,0,0,.45);transition:background .25s,transform .25s,opacity .4s;user-select:none}
+  .floating-back-btn:hover{background:rgba(106,17,203,.88);transform:scale(1.04)}
+  .floating-back-btn:active{transform:scale(.95)}
+  /* 進入遊戲幾秒後半透明，減少遮擋；碰到/滑過恢復 */
+  .floating-back-btn.dim{opacity:.38}
+  .floating-back-btn.dim:hover,.floating-back-btn.dim:focus-visible{opacity:1}
 
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-            font-family: 'Noto Sans TC', sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-color);
-            min-height: 100vh;
-            overflow-x: hidden;
-            overflow-y: auto; /* 首頁允許捲動 */
-        }
-        
-        /* 當遊戲開啟時，禁止 body 捲動，防止手機上網址列亂跳 */
-        body.game-mode {
-            overflow: hidden;
-        }
-
-        /* 背景動畫 */
-        .background-animation {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
-            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
-            background-size: 400% 400%;
-            animation: gradientBG 15s ease infinite;
-            opacity: 0.8;
-        }
-        .overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.6); z-index: -1;
-        }
-        @keyframes gradientBG {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-
-        /* 首頁內容 */
-        #main-content {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 100%;
-            transition: opacity 0.5s ease;
-        }
-
-        header { text-align: center; padding: 60px 20px 40px; animation: fadeInDown 1s ease-out; }
-        h1 {
-            font-family: 'Fredoka One', cursive; font-size: 3.5rem; letter-spacing: 2px;
-            background: linear-gradient(to right, #fff, #a5f3fc);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-            text-shadow: 0 4px 15px rgba(0,0,0,0.3); margin-bottom: 10px;
-        }
-        p.subtitle { font-size: 1.2rem; color: #e2e8f0; max-width: 600px; margin: 0 auto; }
-
-        /* 遊戲列表 */
-        .game-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 30px;
-            width: 90%; max-width: 1200px; padding: 20px; margin-bottom: 60px;
-        }
-
-        .game-card {
-            background: var(--card-bg);
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 20px; padding: 30px;
-            cursor: pointer;
-            color: white; text-decoration: none;
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            display: flex; flex-direction: column; align-items: center; text-align: center;
-            opacity: 0; animation: popIn 0.5s forwards;
-        }
-        @keyframes popIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
-
-        .game-card:hover {
-            transform: translateY(-15px) scale(1.03);
-            background: rgba(255, 255, 255, 0.15);
-            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-        }
-
-        .icon-wrapper {
-            width: 80px; height: 80px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 3rem; margin-bottom: 20px;
-            background: rgba(255,255,255,0.1);
-            transition: transform 0.4s;
-        }
-        .game-card:hover .icon-wrapper { transform: rotate(15deg) scale(1.1); }
-        .game-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 10px; word-break: break-word;}
-        .game-desc { font-size: 0.95rem; color: rgba(255,255,255,0.8); margin-bottom: 20px; flex-grow: 1; }
-        
-        .play-btn {
-            background: white; color: var(--bg-dark);
-            padding: 10px 25px; border-radius: 50px;
-            font-weight: bold; text-transform: uppercase; font-size: 0.9rem;
-            transition: 0.3s;
-        }
-        .game-card:hover .play-btn { background: var(--primary-color); color: white; }
-
-        /* ========= 遊戲視窗層 ========= */
-        #game-layer {
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: #000;
-            z-index: 9999;
-            display: none; /* 預設隱藏 */
-        }
-
-        /* 全螢幕 Iframe - 絕對定位，不留邊距 */
-        #game-frame {
-            width: 100%;
-            height: 100%;
-            border: none;
-            display: block;
-        }
-
-        /* 懸浮返回按鈕 (Floating Button) */
-        .floating-back-btn {
-            position: absolute;
-            top: 15px;
-            left: 15px;
-            z-index: 10000; /* 確保在 iframe 之上 */
-            
-            background: rgba(0, 0, 0, 0.4); /* 半透明黑底，避免遮擋視線 */
-            color: rgba(255, 255, 255, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            backdrop-filter: blur(4px);
-            
-            padding: 8px 16px;
-            border-radius: 30px;
-            cursor: pointer;
-            font-weight: bold;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.9rem;
-            transition: 0.3s;
-            user-select: none;
-        }
-
-        .floating-back-btn:hover {
-            background: rgba(106, 17, 203, 0.8); /* hover 時變亮 */
-            color: white;
-            transform: scale(1.05);
-        }
-        
-        /* 手機版調整：按鈕稍微小一點，避免擋到太多 */
-        @media (max-width: 600px) {
-            .floating-back-btn {
-                top: 10px; left: 10px;
-                padding: 6px 12px;
-                font-size: 0.8rem;
-                opacity: 0.7;
-            }
-        }
-
-        .loading { font-size: 1.5rem; color: #fff; margin-top: 50px; display: flex; align-items: center; gap: 10px; }
-        footer { margin-top: auto; padding: 20px; color: rgba(255,255,255,0.5); font-size: 0.8rem; }
-        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: translateY(0); } }
-        @media (max-width: 600px) { h1 { font-size: 2.5rem; } }
-    </style>
+  @media (max-width:640px){
+    header{padding:38px 16px 22px}
+    .game-container{grid-template-columns:repeat(2,1fr);gap:14px;padding:10px}
+    .game-card{padding:20px 12px;border-radius:17px}
+    .icon-wrapper{width:60px;height:60px;font-size:2.15rem;margin-bottom:11px}
+    .game-title{font-size:1.08rem}
+    .game-desc{font-size:.84rem;margin-bottom:13px}
+    .play-btn{padding:8px 18px;font-size:.85rem}
+  }
+  @media (max-width:360px){.game-container{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
+<div class="background-animation"></div>
+<div class="overlay"></div>
 
-    <div class="background-animation"></div>
-    <div class="overlay"></div>
+<main id="main-content">
+  <header>
+    <h1>AI Game Station</h1>
+    <p class="subtitle">自動抓取最新上架的 AI 互動遊戲</p>
+  </header>
+  <div id="loading-msg" class="loading"><div class="spinner"></div>正在掃描遊戲庫…</div>
+  <div class="game-container" id="game-list"></div>
+  <footer>&copy; 2024 G8Power AI Games Collection.</footer>
+</main>
 
-    <div id="main-content">
-        <header>
-            <h1>AI Game Station</h1>
-            <p class="subtitle">自動抓取最新上架的 AI 互動遊戲</p>
-        </header>
+<div id="game-layer" aria-hidden="true">
+  <button class="floating-back-btn" id="backBtn" type="button" aria-label="返回遊戲列表"><span>↩</span> 返回</button>
+  <div id="game-loading" class="hidden">
+    <div class="big-icon" id="loadIcon">🎮</div>
+    <div class="load-title" id="loadTitle">載入中…</div>
+    <div class="load-sub"><div class="spinner" style="margin-top:14px"></div>遊戲準備中，請稍候</div>
+  </div>
+  <iframe id="game-frame" title="遊戲畫面" allow="fullscreen; accelerometer; gyroscope; autoplay" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+</div>
 
-        <div id="loading-msg" class="loading">正在掃描遊戲庫...</div>
-        <div class="game-container" id="game-list"></div>
+<script>
+'use strict';
+const GITHUB_USERNAME='g8power';
+const GITHUB_REPO='aigames';
+const IGNORE_FOLDERS=new Set(['.git','css','js','images','assets','.github','CNAME','skip']);
 
-        <footer>
-            &copy; 2024 G8Power AI Games Collection.
-        </footer>
-    </div>
+const GAME_METADATA={
+  'AIGoCoach':      {title:'AI 圍棋教練', icon:'🧘', desc:'專業的 AI 圍棋教練，分析棋局、陪你練棋。'},
+  'Chess 3D':       {title:'3D 西洋棋',    icon:'♞',  desc:'立體棋盤的西洋棋對決，換個角度下棋。'},
+  'Chess':          {title:'西洋棋',       icon:'♟️', desc:'經典西洋棋，挑戰 AI 對手。'},
+  'DailyEnglishAI': {title:'每日英語 AI',  icon:'📚', desc:'每日英語 AI 助手，提升語言能力。'},
+  'DragonBall-game':{title:'七龍珠小遊戲', icon:'🐉', desc:'龍珠主題小遊戲，熱血開打！'},
+  'Jetpack':        {title:'Jetpack 噴射背包', icon:'🚀', desc:'按住飛行、放開下降，穿縫隙收集金幣挑戰最高分！'},
+  'Learning-English':{title:'英語學習',    icon:'🔤', desc:'互動式英語學習，邊玩邊學單字。'},
+  'Reversi':        {title:'黑白棋',       icon:'⚪', desc:'經典黑白棋對決，挑戰邏輯思維。'},
+  'Tetris':         {title:'俄羅斯方塊',   icon:'🧱', desc:'經典方塊消除，越疊越快停不下來。'},
+  'gomoku':         {title:'五子棋',       icon:'⚫', desc:'五子連珠，先連成一線者勝。'},
+  'xiangqi':        {title:'象棋',         icon:'🐘', desc:'楚河漢界，傳統象棋對弈。'},
+  '猜數字':          {title:'猜數字',       icon:'🔢', desc:'猜猜看神秘數字是幾，考驗推理與運氣。'}
+};
+const FALLBACK_GAMES=Object.keys(GAME_METADATA);
+const RANDOM_ICONS=['🎮','🕹️','🎲','🧩','👾','🔥','✨','🏆'];
+const GRADIENTS=[
+  'linear-gradient(135deg,#FF9A9E,#FECFEF)',
+  'linear-gradient(135deg,#a18cd1,#fbc2eb)',
+  'linear-gradient(135deg,#84fab0,#8fd3f4)',
+  'linear-gradient(135deg,#f093fb,#f5576c)',
+  'linear-gradient(135deg,#f6d365,#fda085)',
+  'linear-gradient(135deg,#89f7fe,#66a6ff)'
+];
 
-    <div id="game-layer">
-        <button class="floating-back-btn" onclick="closeGame()">
-            <span>↩</span> Back
-        </button>
-        
-        <iframe id="game-frame" src=""></iframe>
-    </div>
+const mainEl=document.getElementById('main-content');
+const layerEl=document.getElementById('game-layer');
+const frameEl=document.getElementById('game-frame');
+const backBtn=document.getElementById('backBtn');
+const loadingEl=document.getElementById('game-loading');
 
-    <script>
-        const GITHUB_USERNAME = 'g8power';
-        const GITHUB_REPO = 'aigames';
-        const IGNORE_FOLDERS = ['.git', 'css', 'js', 'images', 'assets', '.github', 'CNAME', 'skip'];
-        
-        const GAME_METADATA = {
-            'DailyEnglishAI': { icon: '📚', desc: '每日英語 AI 助手，提升語言能力。' },
-            'AIGoCoach': { icon: '🧘', desc: '專業的 AI 圍棋教練，分析棋局。' },
-            'Reversi': { icon: '⚪', desc: '經典黑白棋對決，挑戰邏輯思維。' },
-            'Jetpack': { icon: '🚀', desc: '噴射背包大冒險，挑戰極限高度！' }
-        };
+let savedScrollY=0;
+let currentGame=null;
+let pushedHistory=false;
+let dimTimer=null;
+let loadTimer=null;
 
-        const RANDOM_ICONS = ['🎮', '🕹️', '🎲', '🧩', '👾', '🔥', '✨', '🏆'];
-        const GRADIENTS = [
-            'linear-gradient(135deg, #FF9A9E 0%, #FECFEF 100%)',
-            'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)',
-            'linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%)',
-            'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)'
-        ];
+/* 相對路徑 + 正確 encode（含空格與中文資料夾名） */
+function gameUrl(name){return './'+encodeURIComponent(name)+'/';}
+function metaFor(name,index){
+  const meta=GAME_METADATA[name]||{};
+  return{
+    title:meta.title||name.replace(/([A-Z])/g,' $1').replace(/[-_]/g,' ').trim(),
+    icon:meta.icon||RANDOM_ICONS[index%RANDOM_ICONS.length],
+    desc:meta.desc||'AI 互動遊戲體驗'
+  };
+}
 
-        function openGame(url) {
-            const main = document.getElementById('main-content');
-            const layer = document.getElementById('game-layer');
-            const frame = document.getElementById('game-frame');
+function renderGames(names){
+  const container=document.getElementById('game-list');
+  container.innerHTML='';
+  names.forEach((name,index)=>{
+    const meta=metaFor(name,index);
+    const card=document.createElement('button');
+    card.type='button';
+    card.className='game-card';
+    card.style.animationDelay=(index*0.06)+'s';
+    card.setAttribute('aria-label','開始遊戲：'+meta.title);
+    const icon=document.createElement('div');
+    icon.className='icon-wrapper';
+    icon.style.background=GRADIENTS[index%GRADIENTS.length];
+    icon.textContent=meta.icon;
+    const title=document.createElement('div');title.className='game-title';title.textContent=meta.title;
+    const desc=document.createElement('div');desc.className='game-desc';desc.textContent=meta.desc;
+    const play=document.createElement('div');play.className='play-btn';play.textContent='開始遊戲';
+    card.append(icon,title,desc,play);
+    card.addEventListener('click',()=>openGame(name,true));
+    container.appendChild(card);
+  });
+}
 
-            frame.src = url;
+async function fetchGames(){
+  const loading=document.getElementById('loading-msg');
+  try{
+    const res=await fetch('https://api.github.com/repos/'+GITHUB_USERNAME+'/'+GITHUB_REPO+'/contents/');
+    if(!res.ok)throw new Error('API '+res.status);
+    const data=await res.json();
+    const games=data.filter(item=>item.type==='dir'&&!IGNORE_FOLDERS.has(item.name)).map(item=>item.name);
+    if(!games.length)throw new Error('empty');
+    // 已知遊戲依 metadata 順序排前面，新資料夾接在後面
+    games.sort((a,b)=>{
+      const ia=FALLBACK_GAMES.indexOf(a),ib=FALLBACK_GAMES.indexOf(b);
+      return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b);
+    });
+    loading.style.display='none';
+    renderGames(games);
+  }catch(err){
+    console.warn('遊戲庫掃描失敗，顯示完整離線清單',err);
+    loading.style.display='none';
+    renderGames(FALLBACK_GAMES);
+  }
+  // 網址帶 #game=名稱 時直接進入（分享連結/重新整理）
+  const m=location.hash.match(/^#game=(.+)$/);
+  if(m){try{openGame(decodeURIComponent(m[1]),false);}catch(e){}}
+}
 
-            main.style.display = 'none';
-            layer.style.display = 'block'; // 使用 block 讓 iframe 吃滿
-            document.body.classList.add('game-mode'); // 鎖定捲動
-        }
+/* ===== 進入 / 返回 ===== */
+function openGame(name,push){
+  const meta=metaFor(name,0);
+  currentGame=name;
+  savedScrollY=window.scrollY;
+  document.getElementById('loadIcon').textContent=meta.icon;
+  document.getElementById('loadTitle').textContent=meta.title;
+  loadingEl.classList.remove('hidden');
+  mainEl.classList.add('leaving');
 
-        function closeGame() {
-            const main = document.getElementById('main-content');
-            const layer = document.getElementById('game-layer');
-            const frame = document.getElementById('game-frame');
+  layerEl.classList.add('open');
+  layerEl.setAttribute('aria-hidden','false');
+  document.body.classList.add('game-mode');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>layerEl.classList.add('visible')));
 
-            frame.src = ''; // 停止遊戲
-            
-            layer.style.display = 'none';
-            main.style.display = 'flex';
-            document.body.classList.remove('game-mode'); // 恢復捲動
-        }
+  frameEl.src=gameUrl(name);
+  clearTimeout(loadTimer);
+  loadTimer=setTimeout(hideLoading,6000); // 保險：太久就先收起載入畫面
 
-        async function fetchGames() {
-            const container = document.getElementById('game-list');
-            const loading = document.getElementById('loading-msg');
-            const apiUrl = `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/`;
+  if(push){
+    history.pushState({game:name},'', '#game='+encodeURIComponent(name));
+    pushedHistory=true;
+  }
+  armDimTimer();
+  backBtn.focus({preventScroll:true});
+}
+function hideLoading(){
+  clearTimeout(loadTimer);
+  loadingEl.classList.add('hidden');
+}
+frameEl.addEventListener('load',()=>{
+  if(currentGame)setTimeout(hideLoading,250);
+});
 
-            try {
-                const response = await fetch(apiUrl);
-                if (!response.ok) throw new Error('API Error');
-                const data = await response.json();
-                
-                const games = data.filter(item => item.type === 'dir' && !IGNORE_FOLDERS.includes(item.name));
+function armDimTimer(){
+  backBtn.classList.remove('dim');
+  clearTimeout(dimTimer);
+  dimTimer=setTimeout(()=>backBtn.classList.add('dim'),3500);
+}
+backBtn.addEventListener('pointerenter',armDimTimer);
+backBtn.addEventListener('focus',armDimTimer);
 
-                loading.style.display = 'none';
-                if (games.length === 0) { container.innerHTML = '<p>No games found.</p>'; return; }
+function closeGame(){
+  if(!currentGame)return;
+  currentGame=null;
+  clearTimeout(dimTimer);clearTimeout(loadTimer);
+  layerEl.classList.remove('visible');
+  setTimeout(()=>{
+    layerEl.classList.remove('open');
+    layerEl.setAttribute('aria-hidden','true');
+    frameEl.src='about:blank'; // 停止遊戲（含音效與迴圈）
+    mainEl.classList.remove('leaving');
+    document.body.classList.remove('game-mode');
+    window.scrollTo(0,savedScrollY); // 回到原本捲動位置
+  },260);
+}
 
-                games.forEach((game, index) => {
-                    const name = game.name;
-                    const meta = GAME_METADATA[name] || {};
-                    const icon = meta.icon || RANDOM_ICONS[index % RANDOM_ICONS.length];
-                    const desc = meta.desc || 'AI Game Experience';
-                    const gradient = GRADIENTS[index % GRADIENTS.length];
-                    const displayName = name.replace(/([A-Z])/g, ' $1').trim();
-                    const gameUrl = `https://${GITHUB_USERNAME}.github.io/${GITHUB_REPO}/${name}`;
+backBtn.addEventListener('click',()=>{
+  if(pushedHistory){pushedHistory=false;history.back();} // 觸發 popstate 統一處理
+  else{
+    history.replaceState(null,'',location.pathname+location.search);
+    closeGame();
+  }
+});
+/* 手機/瀏覽器返回鍵：回到首頁而不是離開網站 */
+window.addEventListener('popstate',e=>{
+  if(e.state&&e.state.game){
+    pushedHistory=true;
+    if(currentGame!==e.state.game)openGame(e.state.game,false);
+  }else{
+    pushedHistory=false;
+    closeGame();
+  }
+});
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&currentGame)backBtn.click();
+});
 
-                    container.innerHTML += `
-                        <div class="game-card" onclick="openGame('${gameUrl}')" style="animation-delay: ${index * 0.1}s">
-                            <div class="icon-wrapper" style="background: ${gradient}">${icon}</div>
-                            <div class="game-title">${displayName}</div>
-                            <div class="game-desc">${desc}</div>
-                            <div class="play-btn">Play Now</div>
-                        </div>
-                    `;
-                });
-            } catch (error) {
-                console.error(error);
-                loading.innerText = '載入失敗，顯示離線列表';
-                loadFallback(container);
-            }
-        }
-
-        function loadFallback(container) {
-            const fallbackGames = [
-                {name: 'DailyEnglishAI', title: 'Daily English AI'},
-                {name: 'AIGoCoach', title: 'AI Go Coach'},
-                {name: 'Reversi', title: 'Reversi'},
-                {name: 'Jetpack', title: 'Jetpack'}
-            ];
-            
-            fallbackGames.forEach(g => {
-                const url = `https://${GITHUB_USERNAME}.github.io/${GITHUB_REPO}/${g.name}`;
-                container.innerHTML += `
-                    <div class="game-card" onclick="openGame('${url}')">
-                        <div class="icon-wrapper">🎮</div>
-                        <div class="game-title">${g.title}</div>
-                        <div class="play-btn">Play</div>
-                    </div>`;
-            });
-        }
-
-        fetchGames();
-    </script>
+fetchGames();
+</script>
 </body>
 </html>

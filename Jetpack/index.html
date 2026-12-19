@@ -1,344 +1,437 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Jetpack Mobile Fixed</title>
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: #222;
-            overflow: hidden;
-            touch-action: none; /* 關鍵：讓瀏覽器知道這裡由我們接管觸控 */
-            font-family: 'Arial', sans-serif;
-            -webkit-user-select: none; /* 禁止選取文字 */
-            user-select: none;
-        }
-
-        #gameCanvas {
-            display: block;
-            background-color: #34495e;
-        }
-
-        #ui-layer {
-            position: absolute;
-            top: 15px;
-            left: 0;
-            width: 100%;
-            text-align: center;
-            pointer-events: none;
-            z-index: 5;
-        }
-
-        .score {
-            font-size: 24px;
-            color: #ecf0f1;
-            font-weight: bold;
-            background: rgba(0,0,0,0.4);
-            padding: 8px 20px;
-            border-radius: 20px;
-            display: inline-block;
-            backdrop-filter: blur(5px);
-        }
-
-        #gameOverScreen {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.85);
-            display: none;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 20; /* 確保在最上層 */
-        }
-
-        h1 { color: #e74c3c; font-size: 40px; margin-bottom: 10px; }
-        p { color: white; font-size: 24px; margin: 10px 0; }
-
-        button {
-            background-color: #3498db;
-            border: none;
-            color: white;
-            padding: 20px 60px; /* 按鈕加大 */
-            font-size: 24px;
-            border-radius: 50px;
-            cursor: pointer;
-            margin-top: 30px;
-            box-shadow: 0 5px 0 #2980b9;
-            font-weight: bold;
-            pointer-events: auto; /* 確保按鈕可以被點到 */
-            touch-action: manipulation; /* 優化點擊 */
-        }
-        
-        button:active {
-            transform: translateY(5px);
-            box-shadow: none;
-            background-color: #2980b9;
-        }
-
-        #start-hint {
-            position: absolute;
-            bottom: 20%;
-            width: 100%;
-            text-align: center;
-            color: rgba(255,255,255,0.6);
-            font-size: 20px;
-            pointer-events: none;
-            animation: flash 2s infinite;
-        }
-
-        @keyframes flash {
-            0%, 100% { opacity: 0.3; }
-            50% { opacity: 0.9; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jetpack 噴射背包</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#070b1d;font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#fff}
+  body{display:flex;align-items:center;justify-content:center}
+  #stage{position:relative;width:min(100vw,calc(100dvh * 420 / 740));height:min(100dvh,calc(100vw * 740 / 420));max-width:520px;max-height:920px;overflow:hidden;background:#0b1230;box-shadow:0 0 60px rgba(0,0,0,.7);touch-action:none;user-select:none;-webkit-user-select:none}
+  @media (min-width:560px) and (min-height:760px){#stage{border-radius:22px}}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:5}
+  .scorebox{text-shadow:0 2px 10px rgba(0,0,0,.65)}
+  #score{font-size:42px;font-weight:900;line-height:1;letter-spacing:1px}
+  #sub{font-size:14px;opacity:.92;margin-top:5px;font-weight:700}
+  .btns{display:flex;gap:9px;pointer-events:auto}
+  .iconbtn{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:rgba(8,12,35,.55);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(5px)}
+  .iconbtn:active{transform:scale(.94)}
+  .panel{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;background:linear-gradient(180deg,rgba(5,8,28,.18),rgba(5,8,28,.62));transition:opacity .25s}
+  .panel.hidden{opacity:0;pointer-events:none}
+  .panel h1{font-size:46px;font-weight:900;letter-spacing:2px;text-shadow:0 5px 22px rgba(0,0,0,.7)}
+  .panel h2{font-size:38px;font-weight:900;text-shadow:0 5px 22px rgba(0,0,0,.7)}
+  .panel p{margin-top:12px;font-size:17px;line-height:1.65;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+  .bigbtn{margin-top:26px;border:0;border-radius:999px;padding:16px 42px;font-size:20px;font-weight:900;color:#26160a;background:linear-gradient(135deg,#ffd76a,#ff9f43);box-shadow:0 10px 28px rgba(255,159,67,.42);cursor:pointer}
+  .bigbtn:active{transform:scale(.96)}
+  .stats{display:flex;gap:12px;margin-top:22px;flex-wrap:wrap;justify-content:center}
+  .stat{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:12px 16px;min-width:92px;backdrop-filter:blur(6px)}
+  .stat b{display:block;font-size:27px}.stat span{font-size:13px;opacity:.9}
+  #hint{position:absolute;left:0;right:0;bottom:13%;z-index:4;text-align:center;font-size:19px;font-weight:800;text-shadow:0 2px 12px #000;animation:flash 1.8s infinite;pointer-events:none}
+  @keyframes flash{0%,100%{opacity:.35}50%{opacity:1}}
+  #rotate{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;background:rgba(4,6,20,.94);font-size:22px;font-weight:800;line-height:1.7}
+  @media (orientation:landscape) and (max-height:560px){#rotate{display:flex}}
+</style>
 </head>
 <body>
-
-    <div id="ui-layer">
-        <div class="score"><span id="scoreVal">0</span> m</div>
+<div id="stage">
+  <canvas id="game" width="420" height="740"></canvas>
+  <div class="hud">
+    <div class="scorebox"><div id="score">0</div><div id="sub">0 m · 🪙 0 · 最高 0</div></div>
+    <div class="btns">
+      <button class="iconbtn" id="muteBtn" aria-label="音效開關">🔊</button>
+      <button class="iconbtn" id="pauseBtn" aria-label="暫停">⏸</button>
     </div>
+  </div>
+  <div id="hint">按住螢幕飛行 · 放開下降</div>
 
-    <div id="start-hint">按住螢幕飛行 / 放開下降</div>
+  <section class="panel" id="startPanel">
+    <h1>🚀 Jetpack</h1>
+    <p>噴射背包大冒險<br>按住飛行、放開下降，穿過縫隙收集金幣！<br>電腦可用空白鍵或滑鼠</p>
+    <button class="bigbtn" id="startBtn">開始飛行</button>
+    <p id="bestLine"></p>
+  </section>
 
-    <div id="gameOverScreen">
-        <h1>GAME OVER</h1>
-        <p>成績: <span id="finalScore">0</span> m</p>
-        <button id="retryBtn">重玩</button>
+  <section class="panel hidden" id="pausePanel">
+    <h2>⏸ 已暫停</h2>
+    <button class="bigbtn" id="resumeBtn">繼續飛行</button>
+    <button class="bigbtn" id="restartBtn1" style="background:linear-gradient(135deg,#a5f3fc,#38bdf8)">重新開始</button>
+  </section>
+
+  <section class="panel hidden" id="overPanel">
+    <h2>💥 墜機了</h2>
+    <div class="stats">
+      <div class="stat"><b id="finalScore">0</b><span>總分</span></div>
+      <div class="stat"><b id="finalDist">0m</b><span>距離</span></div>
+      <div class="stat"><b id="finalCoins">0</b><span>金幣</span></div>
+      <div class="stat"><b id="finalBest">0</b><span>最高分</span></div>
     </div>
+    <p id="newRecord"></p>
+    <button class="bigbtn" id="restartBtn2">再玩一次</button>
+  </section>
+</div>
+<div id="rotate">📱 請將手機轉為直式<br>Jetpack 是直式操作遊戲</div>
 
-    <canvas id="gameCanvas"></canvas>
+<script>
+'use strict';
+/* ===== 基本設定（沿用原版手感） ===== */
+const W=420,H=740;
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
 
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const scoreEl = document.getElementById('scoreVal');
-        const finalScoreEl = document.getElementById('finalScore');
-        const gameOverScreen = document.getElementById('gameOverScreen');
-        const hintEl = document.getElementById('start-hint');
-        const retryBtn = document.getElementById('retryBtn');
+const PHYS={gravity:.55,lift:-1.05,damping:.98,maxFall:9,maxLift:-9};
+const PLAYER_X=92,PLAYER_R=17;
+const OBS_W=64;
 
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
+let state='ready'; // ready | playing | paused | over
+let thrust=false,frame=0,distance=0,coins=0,score=0;
+let speed=3.2,speedTarget=3.2;
+let obstacles=[],coinItems=[],particles=[];
+let lastGapCenter=H/2,nextSpawnIn=260;
+let best=Number(localStorage.getItem('jetpack-best')||0);
+let muted=localStorage.getItem('jetpack-muted')==='1';
+const player={y:H/2,vy:0,tilt:0};
 
-        let gameRunning = true;
-        let score = 0;
-        let frameCount = 0;
-        let gameSpeed = 5; 
-        let isTouching = false;
+/* ===== 可達性約束 =====
+   相鄰縫隙的垂直落差，必須是玩家在兩道障礙之間「一定來得及」的距離。
+   以最壞情況模擬：初速完全反方向 + 10 幀反應延遲，之後全程全速
+   上升（按住）或下降（放開），積分出可移動距離，取上下較小者，
+   再乘安全係數 0.68 留給真人操作餘裕。 */
+function reachableDelta(frames){
+  const REACTION=10,SAFETY=.68;
+  function simulate(dir){ // dir=-1 上升, +1 下降
+    let vy=dir<0?PHYS.maxFall:PHYS.maxLift, y=0;
+    for(let i=0;i<frames;i++){
+      if(i>=REACTION) vy+=(dir<0?PHYS.lift:PHYS.gravity);
+      else vy+=(dir<0?PHYS.gravity:PHYS.lift); // 反應延遲期間還在往反方向加速
+      vy*=PHYS.damping;
+      vy=clamp(vy,PHYS.maxLift,PHYS.maxFall);
+      y+=vy;
+    }
+    return Math.abs(y);
+  }
+  return Math.min(simulate(-1),simulate(1))*SAFETY;
+}
 
-        const player = {
-            x: 50,
-            y: 0,
-            width: 30,
-            height: 30,
-            color: '#f1c40f',
-            dy: 0,
-            gravity: 0.6,
-            lift: -1.0,
-            maxFallSpeed: 9,
-            maxLiftSpeed: -9
-        };
-        player.y = window.innerHeight / 2;
+function difficulty(){
+  const t=clamp(distance/1400,0,1); // 約 1400m 後達到最高難度
+  return {speedMin:3.1+t*1.1,speedMax:3.8+t*1.5,gap:176-t*28};
+}
 
-        let obstacles = [];
+function spawnObstacle(){
+  const d=difficulty();
+  // 速度隨機，但平滑變化；間距隨速度拉開，保證反應時間
+  speedTarget=rand(d.speedMin,d.speedMax);
+  const spacing=rand(305,385)+speed*14;
+  const framesBetween=spacing/Math.max(speed,speedTarget);
+  const maxDelta=reachableDelta(framesBetween);
+  const gap=d.gap+rand(-6,6);
+  const lo=gap/2+46,hi=H-gap/2-46;
+  const center=clamp(lastGapCenter+rand(-maxDelta,maxDelta),lo,hi);
+  lastGapCenter=center;
+  obstacles.push({x:W+30,gapTop:center-gap/2,gapBottom:center+gap/2,passed:false});
+  nextSpawnIn=spacing;
+  // 金幣排在縫隙中心附近，一定拿得到
+  if(Math.random()<.72){
+    const n=3+Math.floor(Math.random()*3);
+    for(let i=0;i<n;i++) coinItems.push({x:W+30+OBS_W/2+(i-(n-1)/2)*34,y:center+Math.sin(i*1.2)*14,r:11,taken:false,phase:rand(0,6.28)});
+  }
+}
 
-        // --- 修正後的輸入控制邏輯 ---
+/* ===== 音效（WebAudio 合成） ===== */
+let audioCtx=null;
+function beep(freq,dur,type='sine',vol=.12,slideTo=null){
+  if(muted)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
+    o.type=type;o.frequency.setValueAtTime(freq,t);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+const sfx={
+  coin:()=>{beep(1180,.09,'sine',.1);setTimeout(()=>beep(1560,.14,'sine',.1),55)},
+  pass:()=>beep(660,.08,'triangle',.05),
+  crash:()=>beep(220,.45,'sawtooth',.16,55),
+  start:()=>beep(520,.16,'triangle',.1,880)
+};
+function vibrate(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
-        function startGameControl() {
-            // 觸控開始
-            document.addEventListener('touchstart', (e) => {
-                // 如果點到的是按鈕，直接忽略，讓按鈕自己的事件去處理
-                if (e.target.tagName === 'BUTTON') return;
-                
-                // 否則阻止預設行為（防止捲動），並開始飛行
-                if(e.cancelable) e.preventDefault();
-                isTouching = true;
-                hintEl.style.display = 'none';
-            }, { passive: false });
+/* ===== 背景視差 ===== */
+const stars=Array.from({length:90},()=>({x:rand(0,W),y:rand(0,H*.72),r:rand(.7,2.1),p:rand(0,6.28)}));
+const clouds=Array.from({length:7},(_,i)=>({x:rand(0,W),y:50+i*82+rand(-18,18),s:rand(.7,1.35)}));
+let bgScroll=0;
+function drawBackground(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#0a1030');g.addColorStop(.55,'#17245c');g.addColorStop(1,'#2b3a7d');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // 星星
+  for(const s of stars){
+    const x=((s.x-bgScroll*.08)%W+W)%W;
+    ctx.globalAlpha=.45+.5*Math.abs(Math.sin(frame*.02+s.p));
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,s.y,s.r,0,6.29);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // 月亮
+  ctx.fillStyle='#f7ead0';ctx.beginPath();ctx.arc(348,92,30,0,6.29);ctx.fill();
+  ctx.fillStyle='#141f4e';ctx.beginPath();ctx.arc(334,82,26,0,6.29);ctx.fill();
+  // 雲
+  ctx.fillStyle='rgba(255,255,255,.13)';
+  for(const c of clouds){
+    const x=((c.x-bgScroll*.32)%(W+180)+(W+180))%(W+180)-90;
+    ctx.beginPath();
+    ctx.ellipse(x,c.y,46*c.s,15*c.s,0,0,6.29);
+    ctx.ellipse(x+30*c.s,c.y+4,34*c.s,12*c.s,0,0,6.29);
+    ctx.ellipse(x-32*c.s,c.y+5,30*c.s,11*c.s,0,0,6.29);
+    ctx.fill();
+  }
+  // 遠山（兩層視差）
+  for(const [par,color,base,amp] of [[.45,'#1c2a63',H-118,54],[.7,'#131f4d',H-62,38]]){
+    ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,H);
+    for(let x=0;x<=W;x+=14){
+      const y=base-Math.abs(Math.sin((x+bgScroll*par)*.011))*amp-Math.sin((x+bgScroll*par)*.004)*16;
+      ctx.lineTo(x,y);
+    }
+    ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  }
+  // 地面
+  ctx.fillStyle='#0c1538';ctx.fillRect(0,H-26,W,26);
+  ctx.fillStyle='#ffd76a';
+  for(let x=-((bgScroll*1.4)%46);x<W;x+=46)ctx.fillRect(x,H-26,24,4);
+}
 
-            // 觸控結束
-            document.addEventListener('touchend', (e) => {
-                // 如果是按鈕，絕對不要 preventDefault，否則 click 事件會被吃掉
-                if (e.target.tagName === 'BUTTON') return;
+function drawObstacle(o){
+  const grad=ctx.createLinearGradient(o.x,0,o.x+OBS_W,0);
+  grad.addColorStop(0,'#5b6ee1');grad.addColorStop(.5,'#8fa2ff');grad.addColorStop(1,'#4658c4');
+  ctx.fillStyle=grad;
+  ctx.fillRect(o.x,-4,OBS_W,o.gapTop+4);
+  ctx.fillRect(o.x,o.gapBottom,OBS_W,H-o.gapBottom+4);
+  // 柱帽
+  ctx.fillStyle='#ffd76a';
+  ctx.fillRect(o.x-5,o.gapTop-16,OBS_W+10,16);
+  ctx.fillRect(o.x-5,o.gapBottom,OBS_W+10,16);
+  ctx.fillStyle='rgba(255,255,255,.22)';
+  ctx.fillRect(o.x+9,0,9,o.gapTop-16);
+  ctx.fillRect(o.x+9,o.gapBottom+16,9,H-o.gapBottom-16);
+}
 
-                if(e.cancelable) e.preventDefault();
-                isTouching = false;
-            }, { passive: false });
+function drawCoin(c){
+  const bob=Math.sin(frame*.08+c.phase)*3,squash=Math.abs(Math.cos(frame*.07+c.phase))*.72+.28;
+  ctx.save();ctx.translate(c.x,c.y+bob);ctx.scale(squash,1);
+  ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(0,0,c.r,0,6.29);ctx.fill();
+  ctx.strokeStyle='#e09f00';ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(-3,-3,4,0,6.29);ctx.fill();
+  ctx.restore();
+}
 
-            // 滑鼠支援 (電腦版測試用)
-            document.addEventListener('mousedown', (e) => {
-                if (e.target.tagName === 'BUTTON') return;
-                isTouching = true;
-                hintEl.style.display = 'none';
-            });
-            document.addEventListener('mouseup', () => isTouching = false);
-        }
+function drawPlayer(){
+  ctx.save();ctx.translate(PLAYER_X,player.y);ctx.rotate(player.tilt);
+  // 火焰
+  if(thrust&&state==='playing'){
+    const fl=26+Math.random()*20;
+    const fg=ctx.createLinearGradient(-24,8,-24-fl,8);
+    fg.addColorStop(0,'#fff3b0');fg.addColorStop(.45,'#ff9f43');fg.addColorStop(1,'rgba(255,80,40,0)');
+    ctx.fillStyle=fg;ctx.beginPath();
+    ctx.moveTo(-22,-3);ctx.lineTo(-24-fl,8);ctx.lineTo(-22,19);ctx.closePath();ctx.fill();
+  }
+  // 噴射背包雙筒
+  ctx.fillStyle='#94a3b8';
+  roundRect(-27,-13,13,34,6);ctx.fill();
+  ctx.fillStyle='#64748b';roundRect(-27,-13,13,9,5);ctx.fill();
+  ctx.fillStyle='#475569';ctx.beginPath();ctx.moveTo(-27,21);ctx.lineTo(-14,21);ctx.lineTo(-17,29);ctx.lineTo(-24,29);ctx.closePath();ctx.fill();
+  // 身體
+  ctx.fillStyle='#ffcf4d';roundRect(-13,-8,24,30,10);ctx.fill();
+  ctx.fillStyle='#f59e0b';roundRect(-13,12,24,10,5);ctx.fill();
+  // 腿
+  ctx.strokeStyle='#334155';ctx.lineWidth=7;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-3,21);ctx.lineTo(-7,34);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(7,21);ctx.lineTo(13,32);ctx.stroke();
+  // 手臂
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(5,0);ctx.lineTo(19,9);ctx.stroke();
+  // 頭盔與臉
+  ctx.fillStyle='#ffe3c2';ctx.beginPath();ctx.arc(2,-19,14,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(165,243,252,.55)';ctx.beginPath();ctx.arc(2,-19,16.5,0,6.29);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=2.5;ctx.stroke();
+  ctx.fillStyle='#1e293b';ctx.beginPath();ctx.arc(8,-20,2.4,0,6.29);ctx.fill();
+  ctx.strokeStyle='#1e293b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(7,-14,4.5,.15,2.5);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.ellipse(-5,-29,6,3.4,-.6,0,6.29);ctx.fill();
+  ctx.restore();
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
 
-        // 綁定按鈕事件 (使用 click 最穩當)
-        retryBtn.addEventListener('click', (e) => {
-            e.stopPropagation(); // 防止事件冒泡
-            resetGame();
-        });
-        // 為了讓手機反應更快，也可以加這個，但要小心重複觸發
-        retryBtn.addEventListener('touchstart', (e) => {
-            e.stopPropagation(); // 阻止它傳遞到 document 變成飛行指令
-        }, { passive: true });
+function drawParticles(){
+  for(const p of particles){
+    ctx.globalAlpha=clamp(p.life/28,0,1);ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+function burst(x,y,color,n=16){
+  for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-3.4,3.4),vy:rand(-3.4,3.4),r:rand(2,5),life:rand(18,36),color});
+}
 
-        startGameControl();
+/* ===== 遊戲流程 ===== */
+function reset(){
+  frame=0;distance=0;coins=0;score=0;speed=3.2;speedTarget=3.2;
+  obstacles=[];coinItems=[];particles=[];lastGapCenter=H/2;nextSpawnIn=300;
+  player.y=H/2;player.vy=0;player.tilt=0;thrust=false;bgScroll=0;
+  updateHud();
+}
+function show(panel){
+  for(const id of ['startPanel','pausePanel','overPanel'])$(id).classList.toggle('hidden',id!==panel);
+  $('hint').style.display=(state==='playing')?'block':'none';
+}
+function start(){
+  reset();state='playing';show(null);sfx.start();vibrate(18);
+}
+function pause(){
+  if(state!=='playing')return;
+  state='paused';thrust=false;show('pausePanel');
+}
+function resume(){
+  if(state!=='paused')return;
+  state='playing';show(null);
+}
+function gameOver(){
+  if(state!=='playing')return;
+  state='over';thrust=false;sfx.crash();vibrate([70,40,120]);
+  burst(PLAYER_X,player.y,'#ff9f43',26);burst(PLAYER_X,player.y,'#ffd76a',18);
+  const isRecord=score>best;
+  if(isRecord){best=score;localStorage.setItem('jetpack-best',String(best));}
+  $('finalScore').textContent=score;
+  $('finalDist').textContent=Math.floor(distance)+'m';
+  $('finalCoins').textContent=coins;
+  $('finalBest').textContent=best;
+  $('newRecord').textContent=isRecord?'🎉 新紀錄！':'';
+  updateHud();
+  setTimeout(()=>{if(state==='over')show('overPanel')},420);
+}
+function updateHud(){
+  $('score').textContent=score;
+  $('sub').textContent=Math.floor(distance)+' m · 🪙 '+coins+' · 最高 '+best;
+  $('bestLine').textContent=best>0?'最高分 '+best:'';
+}
 
+function update(dt){
+  frame+=dt;
+  if(state==='ready'){
+    player.y=H/2+Math.sin(frame*.045)*13;
+    player.tilt=Math.sin(frame*.045)*.07;
+    bgScroll+=.55*dt;
+  }
+  if(state==='playing'){
+    speed+=(speedTarget-speed)*.012*dt;
+    player.vy+=(thrust?PHYS.lift:PHYS.gravity)*dt;
+    player.vy*=Math.pow(PHYS.damping,dt);
+    player.vy=clamp(player.vy,PHYS.maxLift,PHYS.maxFall);
+    player.y+=player.vy*dt;
+    player.tilt=clamp(player.vy*.045,-.38,.5);
+    distance+=speed*dt*.16;
+    score=Math.floor(distance)+coins*15;
+    bgScroll+=speed*dt;
 
-        function spawnObstacle() {
-            const obsWidth = 50;
-            const gapHeight = 130; // 縫隙稍微再加大一點點，增加容錯率
-            const minPadding = 50;
-            const maxGapY = canvas.height - minPadding - gapHeight;
-            const gapY = Math.random() * (maxGapY - minPadding) + minPadding;
+    if(thrust&&frame%2<1)particles.push({x:PLAYER_X-30,y:player.y+13,vx:rand(-4.5,-2.4),vy:rand(.4,1.8),r:rand(2.5,5.5),life:rand(14,26),color:Math.random()<.5?'#ff9f43':'#ffd76a'});
 
-            obstacles.push({
-                x: canvas.width,
-                y: 0,
-                width: obsWidth,
-                height: gapY,
-                color: '#ecf0f1'
-            });
+    nextSpawnIn-=speed*dt;
+    if(nextSpawnIn<=0)spawnObstacle();
 
-            obstacles.push({
-                x: canvas.width,
-                y: gapY + gapHeight,
-                width: obsWidth,
-                height: canvas.height - (gapY + gapHeight),
-                color: '#ecf0f1'
-            });
-        }
+    for(const o of obstacles){
+      o.x-=speed*dt;
+      if(!o.passed&&o.x+OBS_W<PLAYER_X-PLAYER_R){o.passed=true;sfx.pass();}
+      const pad=6; // 碰撞寬容
+      if(PLAYER_X+PLAYER_R-pad>o.x&&PLAYER_X-PLAYER_R+pad<o.x+OBS_W&&
+         (player.y-PLAYER_R+pad<o.gapTop||player.y+PLAYER_R-pad>o.gapBottom))gameOver();
+    }
+    obstacles=obstacles.filter(o=>o.x>-OBS_W-30);
 
-        function update() {
-            if (!gameRunning) return;
+    for(const c of coinItems){
+      c.x-=speed*dt;
+      if(!c.taken&&Math.hypot(c.x-PLAYER_X,c.y-player.y)<PLAYER_R+c.r+3){
+        c.taken=true;coins++;sfx.coin();vibrate(14);burst(c.x,c.y,'#ffd23f',10);
+      }
+    }
+    coinItems=coinItems.filter(c=>!c.taken&&c.x>-40);
 
-            if (isTouching) {
-                player.dy += player.lift;
-            } else {
-                player.dy += player.gravity;
-            }
+    if(player.y-PLAYER_R<4||player.y+PLAYER_R>H-24)gameOver();
+    if(frame%6<1)updateHud();
+  }
+  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.05*dt;p.life-=dt;}
+  particles=particles.filter(p=>p.life>0);
+}
 
-            player.dy *= 0.98;
+function draw(){
+  drawBackground();
+  for(const c of coinItems)drawCoin(c);
+  for(const o of obstacles)drawObstacle(o);
+  drawParticles();
+  drawPlayer();
+}
 
-            if (player.dy > player.maxFallSpeed) player.dy = player.maxFallSpeed;
-            if (player.dy < player.maxLiftSpeed) player.dy = player.maxLiftSpeed;
+let lastT=performance.now();
+function loop(t){
+  const dt=clamp((t-lastT)/16.667,.2,2.4);lastT=t;
+  if(state!=='paused')update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
 
-            player.y += player.dy;
+/* ===== 操作 ===== */
+const stage=$('stage');
+function pressStart(e){
+  if(e.target.closest('button'))return;
+  e.preventDefault();
+  if(state==='ready'){start();thrust=true;}
+  else if(state==='playing')thrust=true;
+}
+function pressEnd(e){
+  if(e.target.closest&&e.target.closest('button'))return;
+  thrust=false;
+}
+stage.addEventListener('pointerdown',pressStart);
+window.addEventListener('pointerup',pressEnd);
+window.addEventListener('pointercancel',pressEnd);
+stage.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'||e.code==='ArrowUp'){
+    e.preventDefault();
+    if(state==='ready'||state==='over'){if(!e.repeat)start();}
+    thrust=true;
+  }
+  if(e.code==='KeyP'||e.code==='Escape'){state==='playing'?pause():resume();}
+});
+window.addEventListener('keyup',e=>{
+  if(e.code==='Space'||e.code==='ArrowUp')thrust=false;
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 
-            if (player.y + player.height > canvas.height || player.y < 0) {
-                gameOver();
-            }
+$('startBtn').addEventListener('click',()=>{start();});
+$('resumeBtn').addEventListener('click',resume);
+$('restartBtn1').addEventListener('click',start);
+$('restartBtn2').addEventListener('click',start);
+$('pauseBtn').addEventListener('click',()=>{state==='playing'?pause():resume();});
+const muteBtn=$('muteBtn');
+function paintMute(){muteBtn.textContent=muted?'🔇':'🔊';}
+muteBtn.addEventListener('click',()=>{
+  muted=!muted;localStorage.setItem('jetpack-muted',muted?'1':'0');paintMute();
+  if(!muted)sfx.coin();
+});
 
-            let spawnRate = Math.floor(250 / gameSpeed); 
-            if (frameCount % spawnRate === 0) {
-                spawnObstacle();
-            }
+/* 直式鎖定（支援的瀏覽器） */
+try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('portrait').catch(()=>{});}catch(e){}
 
-            for (let i = 0; i < obstacles.length; i++) {
-                let obs = obstacles[i];
-                obs.x -= gameSpeed;
-
-                if (obs.x + obs.width < 0) {
-                    obstacles.splice(i, 1);
-                    i--;
-                    continue;
-                }
-
-                // 碰撞檢測 (寬容度)
-                const hitPadding = 6; 
-                if (
-                    player.x + hitPadding < obs.x + obs.width &&
-                    player.x + player.width - hitPadding > obs.x &&
-                    player.y + hitPadding < obs.y + obs.height &&
-                    player.y + player.height - hitPadding > obs.y
-                ) {
-                    gameOver();
-                }
-            }
-
-            score++;
-            frameCount++;
-            scoreEl.innerText = Math.floor(score / 10);
-            
-            if (frameCount % 1000 === 0) {
-                gameSpeed += 0.5;
-            }
-
-            requestAnimationFrame(draw);
-        }
-
-        function draw() {
-            if (!gameRunning) return;
-
-            ctx.fillStyle = '#34495e';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
-            // 裝飾
-            ctx.fillStyle = '#2c3e50';
-            ctx.fillRect(0, 0, canvas.width, 20);
-            ctx.fillRect(0, canvas.height - 20, canvas.width, 20);
-
-            // 主角
-            ctx.fillStyle = player.color;
-            ctx.beginPath();
-            ctx.roundRect(player.x, player.y, player.width, player.height, 5);
-            ctx.fill();
-
-            if (isTouching) {
-                ctx.fillStyle = '#e67e22';
-                ctx.beginPath();
-                ctx.arc(player.x + 15, player.y + 35, Math.random() * 8 + 2, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // 障礙
-            ctx.fillStyle = '#ecf0f1';
-            for (let obs of obstacles) {
-                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
-                ctx.fillStyle = 'rgba(0,0,0,0.15)';
-                ctx.fillRect(obs.x, obs.y, 10, obs.height);
-                ctx.fillStyle = '#ecf0f1';
-            }
-            
-            requestAnimationFrame(update);
-        }
-
-        function gameOver() {
-            gameRunning = false;
-            finalScoreEl.innerText = Math.floor(score / 10);
-            gameOverScreen.style.display = 'flex';
-        }
-
-        function resetGame() {
-            // 確保重置時狀態正確
-            player.y = canvas.height / 2;
-            player.dy = 0;
-            obstacles = [];
-            score = 0;
-            frameCount = 0;
-            gameSpeed = 5;
-            gameRunning = true;
-            isTouching = false; // 重置觸控狀態，避免一開始就往上飛
-            gameOverScreen.style.display = 'none';
-            hintEl.style.display = 'block';
-            update();
-            draw(); // 立即重繪第一幀
-        }
-
-        update();
-        draw();
-
-    </script>
+paintMute();reset();show('startPanel');
+requestAnimationFrame(loop);
+</script>
 </body>
 </html>
