@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <title>G8Power AI Game Station</title>
 <style>
   :root{--bg:#0f172a;--card:rgba(255,255,255,.1);--primary:#6a11cb}
@@ -100,7 +102,7 @@ const GAME_METADATA={
   'Chess':          {title:'西洋棋',       icon:'♟️', desc:'經典西洋棋，挑戰 AI 對手。'},
   'DailyEnglishAI': {title:'每日英語 AI',  icon:'📚', desc:'每日英語 AI 助手，提升語言能力。'},
   'DragonBall-game':{title:'七龍珠小遊戲', icon:'🐉', desc:'龍珠主題小遊戲，熱血開打！'},
-  'DragonBall-Survivor':{title:'七龍珠Z：氣功特攻', icon:'🔥', desc:'噠噠特攻玩法！搖桿走位、停下自動射氣功，升級三選一打弗利札。'},
+  'DragonBall-Survivor':{title:'七龍珠Z：氣功特攻', icon:'🔥', ver:'20261220fx3', desc:'噠噠特攻玩法！搖桿走位、移動中持續射氣功，升級三選一打弗利札。'},
   'Jetpack':        {title:'Jetpack 噴射背包', icon:'🚀', desc:'按住飛行、放開下降，穿縫隙收集金幣挑戰最高分！'},
   'Learning-English':{title:'英語學習',    icon:'🔤', desc:'互動式英語學習，邊玩邊學單字。'},
   'Reversi':        {title:'黑白棋',       icon:'⚪', desc:'經典黑白棋對決，挑戰邏輯思維。'},
@@ -133,7 +135,9 @@ let dimTimer=null;
 let loadTimer=null;
 
 /* 相對路徑 + 正確 encode（含空格與中文資料夾名） */
-function gameUrl(name){return './'+encodeURIComponent(name)+'/';}
+/* ver 是 cache-busting 版本參數，避免 Safari 快取舊版遊戲；遊戲改版時記得 bump 對應 ver */
+function gameUrl(name){const v=(GAME_METADATA[name]||{}).ver;
+  return './'+encodeURIComponent(name)+'/'+(v?'?v='+encodeURIComponent(v):'');}
 function metaFor(name,index){
   const meta=GAME_METADATA[name]||{};
   return{
