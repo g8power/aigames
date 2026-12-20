@@ -133,14 +133,25 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
  .menuGrid .fsBtn{min-height:38px}
 }
 
-/* fx40 Boss永久裝備 */
+/* fx40 Boss永久裝備 / fx41 全裝備頁精簡：摘要一行，點開看細節 */
 #equipScr,#equipDropScr{z-index:28}
-.equipGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(94vw,390px);margin-top:10px}
-.equipSlot{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:9px;text-align:left;min-height:104px}
-.equipSlot .slotNm{font-size:12px;color:#9fd8ff;font-weight:900}
-.equipSlot .itemNm{font-weight:900;margin:3px 0;line-height:1.3}
-.equipSlot .itemStats{font-size:12px;color:#dbe7ff;line-height:1.55}
-.equipTotal{width:min(94vw,390px);margin-top:10px;background:rgba(255,215,0,.12);border:1px solid rgba(255,215,0,.65);border-radius:14px;padding:10px 12px;text-align:left;line-height:1.65;font-weight:800;font-size:13px}
+.equipGrid{display:flex;flex-direction:column;gap:7px;width:min(94vw,390px);margin-top:10px}
+.equipSlot{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:0;text-align:left;color:#fff;width:100%;cursor:pointer;font:inherit}
+.equipSummary{display:flex;align-items:center;gap:8px;padding:11px 12px;min-height:52px;box-sizing:border-box}
+.equipSummary .slotIc{font-size:24px;flex:none}
+.equipSummary .slotNm{font-size:12px;color:#9fd8ff;font-weight:900;flex:none;width:58px}
+.equipSummary .itemNm{font-weight:900;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.equipSummary .itemMeta{font-size:12px;font-weight:900;flex:none}
+.equipSummary .chev{color:#9fd8ff;font-weight:900;flex:none;transition:transform .15s}
+.equipSlot.open .chev{transform:rotate(90deg)}
+.equipDetail{display:none;padding:0 12px 11px 44px}
+.equipSlot.open .equipDetail{display:block}
+.equipSlot .itemStats{font-size:13px;color:#dbe7ff;line-height:1.65}
+.equipTotal{width:min(94vw,390px);margin-top:9px;background:rgba(255,215,0,.12);border:1px solid rgba(255,215,0,.65);border-radius:14px;padding:0;text-align:left;color:#fff;cursor:pointer;font:inherit}
+.equipTotal .equipSummary{min-height:48px}
+.equipTotal .equipDetail{padding-left:12px;font-size:13px;line-height:1.65;font-weight:800}
+.equipTotal.open .equipDetail{display:block}
+.equipTotal.open .chev{transform:rotate(90deg)}
 .compareGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:min(96vw,410px);margin-top:12px}
 .compareCard{background:linear-gradient(180deg,#24365e,#111a30);border:3px solid #fff;border-radius:16px;padding:12px 9px;text-align:left;min-height:245px}
 .compareCard .tag{font-size:12px;font-weight:900;color:#9fd8ff}
@@ -233,7 +244,7 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <p>拖曳搖桿移動，移動中自動攻擊<br>收集龍珠升級，三選一招式／伙伴<br>小悟空約 10 級一階，Lv80 自在極意功<br>伙伴會成長並放獨特招式<br>擊敗 Boss 換星球，敵人隨之強化<br>每 3 分鐘敵人狂潮，撐過拿獎勵<br>兩把滿級武器可進化合成<br>連擊越高傷害加成越高<br>撿寶箱／仙豆／膠囊，集滿七龍珠召喚神龍<br>戰鬥自動存檔，關掉也能繼續<br>每局可復活一次，死亡時神龍救你<br>每次擊敗 Boss 掉 1 件永久裝備，死亡不回收<br>六部位、六品質，同部位可比較後選擇保留</p>
 <div class="setBox"><button class="setBtn2 primary" id="helpCloseBtn" type="button">知道了，關閉</button></div></div>
 
-<div class="overlay hidden" id="equipScr"><h1 style="font-size:27px">🎒 永久裝備</h1><p>擊敗 Boss 必掉 1 件，死亡／新局都不回收<br>裝備等級依擊敗 Boss 當下玩家等級</p><div class="equipGrid" id="equipGrid"></div><div class="equipTotal" id="equipTotal"></div><div class="setBox"><button class="setBtn2 primary" id="equipCloseBtn" type="button">知道了，關閉</button></div></div>
+<div class="overlay hidden" id="equipScr"><h1 style="font-size:27px">🎒 永久裝備</h1><p>點一件裝備看細節</p><div class="equipGrid" id="equipGrid"></div><button class="equipTotal" id="equipTotal" type="button" onclick="this.classList.toggle('open')"></button><div class="setBox"><button class="setBtn2 primary" id="equipCloseBtn" type="button">知道了，關閉</button></div></div>
 <div class="overlay hidden" id="equipDropScr"><h1 style="font-size:27px" id="equipDropTitle">🎁 Boss 裝備掉落！</h1><p id="equipDropSub"></p><div class="compareGrid" id="equipCompare"></div><div class="equipChoice"><button id="equipNewBtn" type="button">✨ 裝備新件</button><button id="equipKeepBtn" type="button">🛡️ 保留舊件</button></div><p class="fsNote" id="equipSalvageNote"></p></div>
 <div class="overlay" id="rotate"><h1 style="font-size:24px">📱 請將手機轉為直式</h1></div>
 </div></div>
@@ -512,13 +523,16 @@ function salvageGems(it){if(!it)return 0;const qi=EQUIP_QUALITIES.findIndex(q=>q
  return Math.max(2,Math.round((3+qi*4+it.lv*.12)*(1+qi*.35)));}
 function dropSalvage(it){const n=salvageGems(it);for(let i=0;i<n;i++){const a=Math.random()*6.283;
   gems.push(wrapPos({x:P.x+Math.cos(a)*(55+Math.random()*90),y:P.y+Math.sin(a)*(55+Math.random()*90),vx:0,vy:0}));}return n;}
+function toggleEquipDetail(el){const was=el.classList.contains('open');document.querySelectorAll('#equipGrid .equipSlot.open').forEach(x=>x.classList.remove('open'));if(!was)el.classList.add('open');}
 function renderEquipPanel(){const grid=document.getElementById('equipGrid');if(!grid)return;
  grid.innerHTML=EQUIP_SLOTS.map(slot=>{const it=equipData[slot.id],q=equipQuality(it);
-  return '<div class="equipSlot" style="border-color:'+(it?q.col:'rgba(255,255,255,.35)')+'"><div class="slotNm">'+slot.ic+' '+slot.nm+'</div>'+
-  (it?'<div class="itemNm" style="color:'+q.col+'">'+it.name+'</div><div class="itemStats"><span style="color:'+q.col+'">'+q.nm+'</span> · Lv.'+it.lv+'<br>'+equipStatText(it)+'</div>'
-     :'<div class="itemNm" style="color:#8fa3c4">空部位</div><div class="itemStats">擊敗 Boss 有機會掉落</div>')+'</div>';}).join('');
+  return '<button type="button" class="equipSlot" onclick="toggleEquipDetail(this)" style="border-color:'+(it?q.col:'rgba(255,255,255,.35)')+'"><span class="equipSummary"><span class="slotIc">'+slot.ic+'</span><span class="slotNm">'+slot.nm+'</span>'+
+  (it?'<span class="itemNm" style="color:'+q.col+'">'+it.name+'</span><span class="itemMeta" style="color:'+q.col+'">'+q.nm+' Lv.'+it.lv+'</span>'
+     :'<span class="itemNm" style="color:#8fa3c4">空部位</span><span class="itemMeta" style="color:#8fa3c4">—</span>')+
+  '<span class="chev">›</span></span><span class="equipDetail"><span class="itemStats">'+(it?equipStatText(it):'擊敗 Boss 必掉 1 件，死亡／新局都不回收')+'</span></span></button>';}).join('');
  const b=equipBonuses(),parts=Object.keys(EQUIP_STATS).filter(k=>b[k]>0).map(k=>EQUIP_STATS[k].nm+' +'+b[k].toFixed(b[k]%1?1:0)+EQUIP_STATS[k].unit);
- document.getElementById('equipTotal').innerHTML='✨ 裝備總加成（永久）<br>'+(parts.length?parts.join('　'):'尚未取得裝備，擊敗第一隻 Boss 必掉一件');}
+ const tot=document.getElementById('equipTotal');tot.classList.remove('open');
+ tot.innerHTML='<span class="equipSummary"><span class="itemNm">✨ 裝備總加成</span><span class="itemMeta" style="color:#ffd700">'+(parts.length?parts.length+' 項':'尚無')+'</span><span class="chev">›</span></span><span class="equipDetail">'+(parts.length?parts.join('<br>'):'尚未取得裝備，擊敗第一隻 Boss 必掉一件')+'</span>';}
 function openEquipPanel(from){equipReturn=from||state;renderEquipPanel();document.getElementById('equipScr').classList.remove('hidden');buzz(30);}
 function closeEquipPanel(){document.getElementById('equipScr').classList.add('hidden');equipReturn=null;}
 function equipCompareCard(it,isNew,other){const slot=equipSlot(pendingEquip.slot),q=equipQuality(it);
