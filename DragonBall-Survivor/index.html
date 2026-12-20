@@ -179,7 +179,7 @@ function ensureAudio(){try{
 let audioUnlocked=false;
 function unlockAudio(test){const ac=ensureAudio();if(!ac)return;
  const done=()=>{if(ac.state==='running'&&!audioUnlocked){audioUnlocked=true;
-   if(test&&!muted){beep(784,.09,'sine',.05);setTimeout(()=>beep(1175,.12,'sine',.05),80);}}};
+   if(test&&!muted){noiseBurst(.18,.06,900,{type:'bandpass',fcEnd:2400,q:1.4,pow:1.2,cap:.1});beep(110,.2,'triangle',.05,110);}}};
  if(ac.state==='running')done();
  else{const pr=ac.resume();if(pr&&pr.then)pr.then(done).catch(()=>{});setTimeout(done,60);}}
 // 第一次觸控/點擊/按鍵就解鎖（capture 搶在遊戲邏輯前）；之後若被系統中斷，下一次手勢再 resume
@@ -204,11 +204,25 @@ function beep(f,d,type,v,slide,delay){if(muted)return;try{const ac=ensureAudio()
   const vol=Math.min(.22,(v||.05)*1.9); // 舊音量太小（射擊僅 .025），整體放大但經壓縮器不刺耳
   g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);
   o.connect(g);g.connect(masterGain||ac.destination);o.start(t0);o.stop(t0+d+.02);}catch(e){}}
-// 音效改清脆氣功感：高頻正弦滑音+能量嗡鳴，避免低頻方波/鋸齒的噗噗聲
-const sShoot=()=>{beep(1320,.07,'sine',.028,-620);beep(1980,.045,'sine',.012,-700);},
-sHit=()=>beep(760,.055,'triangle',.032,-260),
-sGem=()=>beep(1560,.07,'sine',.04,520),sLvl=()=>{beep(784,.12,'sine',.06);setTimeout(()=>beep(1175,.16,'sine',.06),90);},
-sHurt=()=>beep(620,.16,'triangle',.065,-330),
+// 音效寫實風：噪聲質感+濾波掃頻+衝擊層，減少高頻正弦嗶嗶的可愛電子音
+// 射擊=空氣撕裂+能量嗡鳴；命中=肉體衝擊；變身=氣焰轟鳴；Boss=壓迫低音
+let _sfxT={};
+function sfxGate(k,ms){const n=performance.now();if(_sfxT[k]&&n-_sfxT[k]<ms)return false;_sfxT[k]=n;return true;}
+const sShoot=()=>{if(!sfxGate('shoot',55))return;
+ noiseBurst(.11,.05,3400,{type:'bandpass',fcEnd:650,q:1.6,pow:1.7,cap:.09}); // 空氣撕裂
+ beep(340,.10,'sawtooth',.016,-190); // 能量嗡鳴（低頻鋸齒壓低音量，非噗聲）
+ beep(150,.09,'sine',.03,-70);}, // 低頻推力
+sHit=()=>{if(!sfxGate('hit',45))return;
+ noiseBurst(.07,.055,1100,{fcEnd:260,pow:2,cap:.1}); // 衝擊噪聲
+ beep(190,.07,'triangle',.04,-110);}, // 肉體悶擊
+sGem=()=>{if(!sfxGate('gem',70))return;
+ noiseBurst(.09,.03,4200,{type:'bandpass',fcEnd:1800,q:3,pow:1.5,cap:.06});
+ beep(880,.08,'triangle',.022,240);},
+sLvl=()=>{noiseBurst(.55,.07,500,{type:'bandpass',fcEnd:2600,q:1.2,pow:.8,cap:.12}); // 氣焰升騰掃頻
+ beep(110,.55,'sawtooth',.035,220);beep(55,.6,'sine',.06,55);
+ setTimeout(()=>{noiseBurst(.35,.06,2400,{type:'bandpass',fcEnd:700,q:1.4,pow:1.6,cap:.1});beep(220,.3,'triangle',.04,-90);},180);},
+sHurt=()=>{noiseBurst(.16,.09,900,{fcEnd:200,pow:1.8,cap:.14});
+ beep(160,.18,'triangle',.07,-95);beep(80,.2,'sine',.06,-35);},
 sBoom=(size)=>{size=size||2;const now=performance.now();
  // 爆炸不是雷聲：瞬間 crack 爆裂 + boom 衝擊波快速下墜 + 碎片噪聲短衰減；不拖長轟鳴尾巴
  // 總長：小爆約0.30s 中爆約0.50s 大爆約0.80s；節流避免疊加爆音
@@ -233,9 +247,15 @@ sBoom=(size)=>{size=size||2;const now=performance.now();
  if(C.echo){noiseBurst(C.noise*.62,C.nV*.34,620,{fcEnd:140,delay:C.echo,pow:2.8,cap:.11});
   beep(C.subF*.66,C.sub*.72,'sine',C.subV*.42,-C.subF*.42,C.echo);}
 },
-sBoss=()=>{beep(392,.34,'triangle',.075,0);setTimeout(()=>beep(311,.42,'triangle',.075,0),170);setTimeout(()=>beep(466,.3,'sine',.045,0),360);},
-sSurge=()=>{beep(587,.28,'triangle',.065,294);setTimeout(()=>beep(587,.28,'triangle',.065,294),230);},
-sTransform=()=>{beep(523,.42,'sine',.07,1046);setTimeout(()=>beep(784,.4,'sine',.06,784),150);beep(1568,.3,'sine',.03,600);};
+sBoss=()=>{beep(58,.9,'sine',.11,-14);beep(87,.9,'sawtooth',.028,-20); // 壓迫低音
+ noiseBurst(.8,.05,300,{type:'bandpass',fcEnd:120,q:2,pow:.7,cap:.09});
+ setTimeout(()=>{beep(49,.8,'sine',.11,-10);noiseBurst(.5,.06,700,{fcEnd:180,pow:1.8,cap:.1});},320);},
+sSurge=()=>{beep(65,.6,'sawtooth',.04,65);noiseBurst(.6,.06,400,{type:'bandpass',fcEnd:1600,q:1.5,pow:.9,cap:.1});
+ setTimeout(()=>{beep(65,.6,'sawtooth',.04,65);noiseBurst(.6,.06,400,{type:'bandpass',fcEnd:1600,q:1.5,pow:.9,cap:.1});},380);},
+sTransform=()=>{noiseBurst(1.0,.11,350,{type:'bandpass',fcEnd:3200,q:.9,pow:.55,cap:.17}); // 氣焰轟鳴掃上
+ beep(55,1.0,'sawtooth',.05,165);beep(41,1.05,'sine',.09,62);
+ setTimeout(()=>{noiseBurst(.7,.09,3000,{type:'bandpass',fcEnd:600,q:1.1,pow:1.4,cap:.14});
+  beep(110,.65,'triangle',.06,-55);},420);};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
 function updateMuteBtn(){const b=document.getElementById('muteSetBtn');if(!b)return;b.textContent=muted?'🔇 已靜音':'🔊 開啟中';
  b.title=muted?'音效已靜音，點按開啟':'音效開啟中，點按靜音';b.setAttribute('aria-label',b.title);}
@@ -264,7 +284,7 @@ function nextPlanet(){
  planetIdx++;planetFx=2.6;flashScreen(.5,'180,220,255');shake=Math.max(shake,8);buzz(140);
  floats.push({x:W/2,y:H*.36,txt:'🚀 前往'+planet().nm+'！',c:'#aee7ff',t:2.8,big:1,scr:1});
  ring(P.x,P.y,'#aee7ff',220,8);burst(P.x,P.y,'#aee7ff',50,300,.9);
- beep(330,.5,'sine',.07,660);saveT=Math.min(saveT,.05);}
+ noiseBurst(.6,.07,600,{type:'bandpass',fcEnd:2800,q:1.2,pow:.8,cap:.12});beep(82,.55,'sawtooth',.035,164);saveT=Math.min(saveT,.05);}
 // ===== 環繞座標（toroidal wrap）=====
 function wrapDelta(d,size){return ((d+size/2)%size+size)%size-size/2;}
 function wrapPos(o){o.x=((o.x%WORLD_W)+WORLD_W)%WORLD_W;o.y=((o.y%WORLD_H)+WORLD_H)%WORLD_H;return o;}
@@ -419,7 +439,7 @@ function endSurge(cleared){const rewardXp=18+wave*2+bossKills*4,heal=Math.round(
   gems.push(wrapPos({x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,vx:0,vy:0}));}
  for(const e of enemies)e.surge=false;
  floats.push({x:W/2,y:H*.32,txt:(cleared?'🏆 狂潮全滅！':'🏆 撐過狂潮！')+' 回血'+heal+' 經驗爆發！',c:'#7CFC00',t:3,big:1,scr:1});
- sBoom(2);ring(P.x,P.y,'#7CFC00',210,8);burst(P.x,P.y,'#7CFC00',56,320,.9);buzz(180);beep(523,.45,'sine',.07,523);
+ sBoom(2);ring(P.x,P.y,'#7CFC00',210,8);burst(P.x,P.y,'#7CFC00',56,320,.9);buzz(180);noiseBurst(.5,.07,700,{type:'bandpass',fcEnd:2600,q:1.2,pow:.9,cap:.12});beep(98,.45,'triangle',.05,98);
  surgeT=0;surgeWarnT=0;surgeSpawned=0;surgeQuota=0;nextSurgeT=time+180;saveT=Math.min(saveT,.05);}
 function spawnBoss(){
  const bt=BOSS_TYPES[bossCount%BOSS_TYPES.length];bossCount++;
