@@ -1,333 +1,208 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>1A2B 人機對戰</title>
-    <style>
-        :root {
-            --primary: #2c3e50;
-            --accent: #3498db;
-            --player-bg: #e8f6f3;
-            --ai-bg: #fef9e7;
-        }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f0f2f5;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin: 0;
-            padding: 20px;
-        }
-        h1 { color: var(--primary); margin-bottom: 10px; }
-        .container {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            max-width: 900px;
-            width: 100%;
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        @media (max-width: 600px) {
-            .container { grid-template-columns: 1fr; }
-        }
-        
-        /* Setup Section */
-        #setup-screen {
-            text-align: center;
-            max-width: 500px;
-            background: white;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        }
-        
-        /* Game Sections */
-        .panel {
-            padding: 15px;
-            border-radius: 8px;
-            display: flex;
-            flex-direction: column;
-            height: 500px;
-        }
-        .player-panel { background-color: var(--player-bg); border: 2px solid #a2d9ce; }
-        .ai-panel { background-color: var(--ai-bg); border: 2px solid #f9e79f; }
-        
-        h2 { text-align: center; margin-top: 0; }
-        .status-box {
-            text-align: center;
-            font-size: 1.2rem;
-            font-weight: bold;
-            margin-bottom: 10px;
-            color: #555;
-        }
-
-        /* Input Area */
-        .input-group {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            margin-bottom: 15px;
-        }
-        input[type="text"] {
-            padding: 10px;
-            font-size: 1.2rem;
-            width: 120px;
-            text-align: center;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-        }
-        button {
-            padding: 10px 20px;
-            font-size: 1rem;
-            background-color: var(--accent);
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: background 0.3s;
-        }
-        button:hover { background-color: #2980b9; }
-        button:disabled { background-color: #ccc; cursor: not-allowed; }
-
-        /* History Logs */
-        .log-container {
-            flex-grow: 1;
-            overflow-y: auto;
-            background: rgba(255,255,255,0.7);
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            padding: 10px;
-        }
-        .log-item {
-            display: flex;
-            justify-content: space-between;
-            padding: 5px 10px;
-            border-bottom: 1px solid #eee;
-        }
-        .log-item:last-child { border-bottom: none; }
-        .badge {
-            font-weight: bold;
-            padding: 2px 6px;
-            border-radius: 4px;
-            color: white;
-            min-width: 40px;
-            text-align: center;
-        }
-        .badge-a { background-color: #27ae60; }
-        .badge-b { background-color: #e67e22; }
-        .badge-0 { background-color: #7f8c8d; }
-
-        .hidden { display: none !important; }
-        .winner { color: #e74c3c; font-weight: bold; font-size: 1.5rem; text-align: center; margin: 10px 0; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>猜數字</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(120% 90% at 50% 0%,#2b1a5e 0%,#14102e 55%,#0b0820 100%);color:#fff;display:flex;justify-content:center;overflow:hidden}
+#app{width:100%;max-width:480px;height:100dvh;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:26px;margin:0;letter-spacing:2px}
+h1 span{color:#ffd166}
+.iconbtn{background:rgba(255,255,255,.12);border:0;color:#fff;font-size:20px;width:42px;height:42px;border-radius:14px;cursor:pointer}
+#modes{display:flex;gap:8px;margin:12px 0 4px}
+.mode{flex:1;padding:9px 0;border:0;border-radius:999px;background:rgba(255,255,255,.10);color:#cfc9ff;font-size:15px;font-weight:700;cursor:pointer}
+.mode.on{background:linear-gradient(135deg,#ff8a3d,#ff4d7e);color:#fff;box-shadow:0 4px 16px rgba(255,77,126,.45)}
+#meta{display:flex;justify-content:space-between;color:#b9b2e8;font-size:14px;margin:8px 2px 0}
+#meta b{color:#fff}
+#slots{display:flex;gap:10px;justify-content:center;margin:16px 0 6px}
+.slot{width:58px;height:70px;border-radius:16px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;transition:.15s}
+.slot.filled{border-color:#ffd166;background:rgba(255,209,102,.14);transform:translateY(-3px)}
+.slot.next{border-color:#7ee8fa;box-shadow:0 0 0 3px rgba(126,232,250,.25)}
+.slot.shake{animation:shake .35s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#msg{text-align:center;min-height:22px;color:#ffe9a8;font-size:15px;font-weight:700}
+#history{flex:1;overflow-y:auto;margin:8px 0;padding-right:2px;scrollbar-width:none}
+#history::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);border-radius:14px;padding:9px 14px;margin-bottom:8px;animation:pop .25s}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+.row .no{color:#8f87c9;font-size:13px;width:26px}
+.row .guess{font-size:24px;font-weight:800;letter-spacing:6px;flex:1}
+.badge{font-size:14px;font-weight:800;padding:4px 10px;border-radius:999px}
+.badge.a{background:#1fbf75;color:#06281a}
+.badge.b{background:#ffd166;color:#4a3200}
+.badge.z{background:rgba(255,255,255,.16);color:#cfc9ff}
+.empty{text-align:center;color:#8f87c9;margin-top:26px;line-height:1.9;font-size:15px}
+#pad{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.key{position:relative;padding:15px 0;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:#fff;font-size:24px;font-weight:800;cursor:pointer;touch-action:manipulation;user-select:none}
+.key:active{transform:scale(.94);background:rgba(255,255,255,.24)}
+.key.used{opacity:.28}
+.key.excluded{opacity:.35}
+.key.excluded::after{content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff4d7e;font-size:30px}
+#actions{display:flex;gap:9px;margin-top:9px}
+.act{flex:1;padding:15px 0;border:0;border-radius:16px;font-size:17px;font-weight:800;cursor:pointer}
+#del{background:rgba(255,255,255,.12);color:#fff;flex:.7}
+#hint{background:rgba(126,232,250,.2);color:#7ee8fa;flex:.9}
+#hint:disabled{opacity:.35}
+#go{background:linear-gradient(135deg,#1fbf75,#0e9f8a);color:#fff;flex:1.4;box-shadow:0 5px 18px rgba(31,191,117,.4)}
+#go:disabled{opacity:.4;box-shadow:none}
+#win{position:fixed;inset:0;background:rgba(8,5,26,.82);display:none;align-items:center;justify-content:center;z-index:5;padding:24px}
+#win.show{display:flex}
+.card{background:linear-gradient(160deg,#2e1c6e,#1a1245);border:1px solid rgba(255,255,255,.2);border-radius:26px;padding:30px 26px;text-align:center;width:100%;max-width:360px;animation:pop .3s}
+.card .big{font-size:54px}
+.card h2{margin:8px 0 4px;font-size:28px}
+.card p{color:#cfc9ff;line-height:1.8;margin:6px 0 18px}
+.card button{width:100%;padding:15px;border:0;border-radius:16px;font-size:17px;font-weight:800;background:linear-gradient(135deg,#ff8a3d,#ff4d7e);color:#fff;cursor:pointer}
+.confetti{position:fixed;top:-12px;width:10px;height:16px;z-index:6;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110dvh) rotate(720deg);opacity:.7}}
+</style>
 </head>
 <body>
-
-    <h1>1A2B 終極對戰</h1>
-
-    <div id="setup-screen">
-        <h2>準備階段</h2>
-        <p>請輸入你的「4位不重複數字」謎底供 AI 猜測：</p>
-        <div class="input-group">
-            <input type="text" id="player-secret" maxlength="4" placeholder="例如: 1234">
-            <button onclick="startGame()">開始對戰</button>
-        </div>
-        <p style="font-size: 0.9rem; color: #666;">規則：0-9 不重複數字，先猜出對方謎底者獲勝。</p>
-    </div>
-
-    <div id="game-screen" class="container hidden">
-        
-        <div class="panel player-panel">
-            <h2>你的進攻</h2>
-            <div class="status-box">目標：猜出 AI 的數字</div>
-            <div class="input-group">
-                <input type="text" id="player-guess" maxlength="4" placeholder="輸入猜測">
-                <button id="btn-guess" onclick="playerTurn()">猜測</button>
-            </div>
-            <div class="log-container" id="player-log">
-                </div>
-        </div>
-
-        <div class="panel ai-panel">
-            <h2>AI 的反擊</h2>
-            <div class="status-box">AI 正在破解你的謎底: <span id="display-player-secret" style="color:var(--accent)"></span></div>
-            <div class="status-box" id="ai-status-text">等待玩家行動...</div>
-            <div class="log-container" id="ai-log">
-                </div>
-        </div>
-
-    </div>
-
-    <div id="result-message" class="winner"></div>
-    <button id="restart-btn" class="hidden" onclick="location.reload()">再來一局</button>
-
+<div id="app">
+  <header><h1>🔢 猜<span>數字</span></h1><button class="iconbtn" id="restart" aria-label="重新開始">↻</button></header>
+  <div id="modes">
+    <button class="mode" data-len="3">簡單 3 位</button>
+    <button class="mode on" data-len="4">普通 4 位</button>
+    <button class="mode" data-len="5">挑戰 5 位</button>
+    <button class="mode" data-len="daily">📅 每日</button>
+  </div>
+  <div id="meta"><span>第 <b id="tries">0</b> 次</span><span id="best"></span><span>⏱ <b id="time">0:00</b></span></div>
+  <div id="slots"></div>
+  <div id="msg">數字不重複，猜猜看！</div>
+  <div id="history"><div class="empty">A＝數字對、位置也對<br>B＝數字對、位置不對<br><br>長按數字鍵可標記排除 ✕</div></div>
+  <div id="pad"></div>
+  <div id="actions">
+    <button class="act" id="del">⌫</button>
+    <button class="act" id="hint">💡 提示</button>
+    <button class="act" id="go" disabled>猜！</button>
+  </div>
+</div>
+<div id="win"><div class="card">
+  <div class="big">🎉</div><h2 id="winTitle">猜中了！</h2><p id="winText"></p>
+  <button id="again">再來一局</button>
+</div></div>
 <script>
-    // --- 遊戲變數 ---
-    let aiSecret = "";      // AI 的謎底
-    let playerSecret = "";  // 玩家的謎底
-    let possibleAnswers = []; // AI 的智庫 (所有可能的答案)
-    let round = 0;
-    let isGameOver = false;
+'use strict';
+const $=id=>document.getElementById(id);
+let len=4, mode='4', answer=[], input=[], tries=0, hintUsed=false, over=false;
+let startAt=0, timer=null, excluded=new Set();
 
-    // --- 初始化與工具函數 ---
+function seededRandom(seed){let s=seed;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}}
+function makeAnswer(){
+  const pool=[0,1,2,3,4,5,6,7,8,9]; let rand=Math.random;
+  if(mode==='daily'){const d=new Date();rand=seededRandom(d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate());}
+  const out=[];
+  while(out.length<len){const i=Math.floor(rand()*pool.length);out.push(pool.splice(i,1)[0]);}
+  return out;
+}
+function fmtTime(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function beep(f,d){try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.12,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+d);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+d);}catch(e){}}
 
-    // 產生所有 0-9 不重複的 4 位數列表 (共 5040 組)
-    function initPossibleAnswers() {
-        let list = [];
-        for (let i = 0; i < 10000; i++) {
-            let s = String(i).padStart(4, '0');
-            if (isUnique(s)) {
-                list.push(s);
-            }
-        }
-        return list;
-    }
+function bestKey(){return 'guess-best-'+mode}
+function showBest(){
+  const b=localStorage.getItem(bestKey());
+  $('best').textContent=b?('最佳 '+b+' 次'):'';
+}
+function renderSlots(shake){
+  const box=$('slots');box.innerHTML='';
+  for(let i=0;i<len;i++){
+    const s=document.createElement('div');
+    s.className='slot'+(input[i]!==undefined?' filled':(i===input.length&&!over?' next':''))+(shake?' shake':'');
+    s.textContent=input[i]!==undefined?input[i]:'·';
+    box.appendChild(s);
+  }
+  $('go').disabled=input.length!==len||over;
+  document.querySelectorAll('.key').forEach(k=>{
+    const d=+k.dataset.d;
+    k.classList.toggle('used',input.includes(d));
+    k.classList.toggle('excluded',excluded.has(d));
+  });
+}
+function newGame(){
+  answer=makeAnswer();input=[];tries=0;hintUsed=false;over=false;excluded=new Set();
+  $('tries').textContent=0;$('time').textContent='0:00';
+  $('hint').disabled=false;$('win').classList.remove('show');
+  $('msg').textContent=mode==='daily'?'今天的每日一題，數字不重複！':'數字不重複，猜猜看！';
+  $('history').innerHTML='<div class="empty">A＝數字對、位置也對<br>B＝數字對、位置不對<br><br>長按數字鍵可標記排除 ✕</div>';
+  startAt=Date.now();clearInterval(timer);
+  timer=setInterval(()=>{if(!over)$('time').textContent=fmtTime(Math.floor((Date.now()-startAt)/1000));},500);
+  showBest();renderSlots();
+}
+function press(d){
+  if(over||input.includes(d)||input.length>=len)return;
+  input.push(d);beep(600+d*40,.07);renderSlots();
+}
+function submit(){
+  if(input.length!==len||over)return;
+  let a=0,b=0;
+  input.forEach((d,i)=>{if(d===answer[i])a++;else if(answer.includes(d))b++;});
+  tries++;$('tries').textContent=tries;
+  const empty=$('history').querySelector('.empty');if(empty)empty.remove();
+  const row=document.createElement('div');row.className='row';
+  row.innerHTML='<span class="no">#'+tries+'</span><span class="guess">'+input.join('')+'</span>'+
+    (a?'<span class="badge a">'+a+'A</span>':'')+(b?'<span class="badge b">'+b+'B</span>':'')+
+    (!a&&!b?'<span class="badge z">全滅</span>':'');
+  $('history').prepend(row);
+  if(a===len){win();return;}
+  beep(a?880:330,.15);if(navigator.vibrate)navigator.vibrate(a?30:60);
+  $('msg').textContent=a===0&&b===0?'這幾個數字都不在裡面！':(a?'有 '+a+' 個位置全對，接近了！':'有 '+b+' 個數字對，換個位置試試');
+  input=[];renderSlots();
+}
+function win(){
+  over=true;clearInterval(timer);renderSlots();
+  const secs=Math.floor((Date.now()-startAt)/1000);
+  const prev=+localStorage.getItem(bestKey())||0;
+  const isBest=!prev||tries<prev;
+  if(isBest)localStorage.setItem(bestKey(),tries);
+  showBest();
+  $('winTitle').textContent=tries<=len?'太神了！':'猜中了！';
+  $('winText').innerHTML='答案 <b style="color:#ffd166;font-size:22px;letter-spacing:4px">'+answer.join('')+'</b><br>'+
+    tries+' 次 · '+fmtTime(secs)+(hintUsed?' · 用了提示':'')+(isBest?'<br>🏆 新紀錄！':'');
+  $('win').classList.add('show');
+  [660,880,1100,1320].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*130));
+  if(navigator.vibrate)navigator.vibrate([60,40,60]);
+  const colors=['#ffd166','#ff4d7e','#7ee8fa','#1fbf75','#ff8a3d'];
+  for(let i=0;i<50;i++){const c=document.createElement('div');c.className='confetti';
+    c.style.left=Math.random()*100+'vw';c.style.background=colors[i%5];
+    c.style.animationDuration=(1.6+Math.random()*1.6)+'s';c.style.animationDelay=(Math.random()*.5)+'s';
+    document.body.appendChild(c);setTimeout(()=>c.remove(),4000);}
+}
 
-    // 檢查數字是否不重複
-    function isUnique(str) {
-        return new Set(str).size === 4;
-    }
-
-    // 產生隨機謎底
-    function generateSecret() {
-        let digits = [0,1,2,3,4,5,6,7,8,9];
-        digits.sort(() => Math.random() - 0.5);
-        return digits.slice(0, 4).join("");
-    }
-
-    // 計算 A 和 B
-    function checkAB(secret, guess) {
-        let a = 0;
-        let b = 0;
-        for (let i = 0; i < 4; i++) {
-            if (guess[i] === secret[i]) {
-                a++;
-            } else if (secret.includes(guess[i])) {
-                b++;
-            }
-        }
-        return { a, b };
-    }
-
-    // --- 遊戲流程控制 ---
-
-    function startGame() {
-        const input = document.getElementById('player-secret');
-        const secret = input.value;
-
-        // 驗證輸入
-        if (!/^\d{4}$/.test(secret) || !isUnique(secret)) {
-            alert("請輸入 4 個不重複的數字 (0-9)！");
-            return;
-        }
-
-        playerSecret = secret;
-        aiSecret = generateSecret();
-        possibleAnswers = initPossibleAnswers(); // 初始化 AI 的大腦
-
-        // 切換介面
-        document.getElementById('setup-screen').classList.add('hidden');
-        document.getElementById('game-screen').classList.remove('hidden');
-        document.getElementById('display-player-secret').innerText = playerSecret;
-        
-        console.log("Cheating (AI Secret): " + aiSecret); // 開發者偷看用
-    }
-
-    // 玩家回合
-    function playerTurn() {
-        if (isGameOver) return;
-
-        const input = document.getElementById('player-guess');
-        const guess = input.value;
-
-        if (!/^\d{4}$/.test(guess) || !isUnique(guess)) {
-            alert("輸入格式錯誤，請輸入 4 個不重複數字。");
-            return;
-        }
-
-        // 1. 處理玩家猜測
-        const result = checkAB(aiSecret, guess);
-        addLog('player-log', guess, result);
-        input.value = ""; // 清空輸入框
-        
-        // 檢查玩家是否獲勝
-        if (result.a === 4) {
-            endGame("恭喜！你戰勝了 AI！");
-            return;
-        }
-
-        // 2. 進入 AI 回合
-        document.getElementById('ai-status-text').innerText = "AI 思考中...";
-        document.getElementById('btn-guess').disabled = true; // 暫時鎖定按鈕
-
-        setTimeout(() => {
-            aiTurn();
-            document.getElementById('btn-guess').disabled = false;
-        }, 800); // 延遲一下讓玩家感覺 AI 在思考
-    }
-
-    // AI 回合 (核心邏輯)
-    function aiTurn() {
-        if (isGameOver) return;
-
-        // AI 從可能的清單中隨機挑一個猜
-        // 優化策略：通常可以挑選能在剩餘清單中消除最多可能性的數字 (Minimax)，
-        // 但為了效能，簡單的「從剩餘清單隨機選」在 1A2B 已足夠強大。
-        const guessIndex = Math.floor(Math.random() * possibleAnswers.length);
-        const aiGuess = possibleAnswers[guessIndex];
-
-        // 系統自動幫玩家判定 AI 的成績
-        const result = checkAB(playerSecret, aiGuess);
-        addLog('ai-log', aiGuess, result);
-
-        // 檢查 AI 是否獲勝
-        if (result.a === 4) {
-            endGame("遺憾！AI 猜出了你的數字，AI 獲勝！");
-            return;
-        }
-
-        // **AI 學習過程 (篩選法)**
-        // 根據結果，將不可能產生此結果的答案從清單中移除
-        // 例如：AI 猜 1234 得 0A0B，那麼清單中所有包含 1,2,3,4 的數字都刪除
-        possibleAnswers = possibleAnswers.filter(candidate => {
-            const tempResult = checkAB(candidate, aiGuess); // 假設 candidate 是謎底，拿剛才猜的數字去比對
-            return tempResult.a === result.a && tempResult.b === result.b;
-        });
-        
-        document.getElementById('ai-status-text').innerText = `AI 剩餘 ${possibleAnswers.length} 種可能性`;
-    }
-
-    // --- UI 輔助 ---
-
-    function addLog(elementId, guess, result) {
-        const container = document.getElementById(elementId);
-        const div = document.createElement('div');
-        div.className = 'log-item';
-        
-        let badgeClass = 'badge-0';
-        if (result.a === 4) badgeClass = 'badge-a';
-        else if (result.a > 0 || result.b > 0) badgeClass = 'badge-b';
-
-        div.innerHTML = `
-            <span>${guess}</span>
-            <span class="badge ${badgeClass}">${result.a}A${result.b}B</span>
-        `;
-        container.insertBefore(div, container.firstChild); // 新的在上面
-    }
-
-    function endGame(msg) {
-        isGameOver = true;
-        document.getElementById('result-message').innerText = msg;
-        document.getElementById('btn-guess').disabled = true;
-        document.getElementById('restart-btn').classList.remove('hidden');
-    }
-
+// keypad
+const pad=$('pad');
+[1,2,3,4,5,6,7,8,9,0].forEach(d=>{
+  const k=document.createElement('button');k.className='key';k.textContent=d;k.dataset.d=d;
+  let pressTimer=null,long=false;
+  k.addEventListener('pointerdown',()=>{long=false;pressTimer=setTimeout(()=>{long=true;
+    excluded.has(d)?excluded.delete(d):excluded.add(d);beep(240,.1);renderSlots();},450);});
+  k.addEventListener('pointerup',()=>{clearTimeout(pressTimer);if(!long)press(d);});
+  k.addEventListener('pointerleave',()=>clearTimeout(pressTimer));
+  k.addEventListener('contextmenu',e=>e.preventDefault());
+  pad.appendChild(k);
+});
+$('del').onclick=()=>{input.pop();beep(300,.06);renderSlots();};
+$('go').onclick=submit;
+$('restart').onclick=newGame;
+$('again').onclick=newGame;
+$('hint').onclick=()=>{
+  if(hintUsed||over)return;hintUsed=true;$('hint').disabled=true;
+  const i=Math.floor(Math.random()*len);
+  $('msg').textContent='💡 第 '+(i+1)+' 位是 '+answer[i];
+  beep(990,.15);
+};
+document.querySelectorAll('.mode').forEach(m=>m.onclick=()=>{
+  document.querySelectorAll('.mode').forEach(x=>x.classList.remove('on'));m.classList.add('on');
+  mode=m.dataset.len;len=mode==='daily'?4:+mode;newGame();
+});
+document.addEventListener('keydown',e=>{
+  if(/^[0-9]$/.test(e.key))press(+e.key);
+  else if(e.key==='Backspace'){input.pop();renderSlots();}
+  else if(e.key==='Enter')submit();
+});
+newGame();
 </script>
-
 </body>
 </html>
