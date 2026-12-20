@@ -54,6 +54,18 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 #weapTip b{color:#FFD700}
 .fsBtn{margin-top:12px;background:rgba(255,255,255,.12);color:#fff;border:2px solid rgba(255,215,0,.85);border-radius:50px;padding:10px 26px;font-size:16px;font-weight:900;cursor:pointer}
 .fsNote{font-size:12px;color:#9fb6d8;margin-top:8px;line-height:1.6}
+/* 設定大按鈕：右側小地圖上方，拇指好點（56px），不擋小地圖/招式面板 */
+#setBtn{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 132px);z-index:7;width:56px;height:56px;border-radius:50%;background:rgba(5,10,24,.72);color:#FFD700;border:2px solid rgba(255,215,0,.9);font-size:26px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;pointer-events:auto}
+#setBtn small{font-size:10px;margin-top:1px}
+#setBtn:active{transform:scale(.94)}
+.setBox{width:min(92vw,340px);display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:10px 14px;font-weight:900;font-size:16px;text-align:left}
+.setBtn2{min-height:52px;background:rgba(255,255,255,.12);color:#fff;border:2px solid rgba(255,215,0,.85);border-radius:50px;padding:12px 20px;font-size:17px;font-weight:900;cursor:pointer;width:100%}
+.setBtn2:active{transform:scale(.97)}
+.setBtn2.primary{background:linear-gradient(180deg,#FF8C00,#FF4500);border-color:#fff}
+.setBtn2.danger{border-color:rgba(255,120,120,.9);color:#ffcdd2}
+#volRange{flex:1;min-height:48px;accent-color:#FFD700;touch-action:auto}
+#muteSetBtn{min-width:96px;min-height:52px}
 </style>
 </head>
 <body>
@@ -61,12 +73,12 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <canvas id="cv"></canvas>
 <div class="hud">
   <div class="bar"><div id="xpFill"></div></div>
-  <div class="row"><span id="lvTxt">Lv.1</span><span id="timeTxt">0:00</span><span id="killTxt">擊殺 0</span>
-    <span><button class="btn" id="fsHudBtn" title="全屏">⛶</button> <button class="btn" id="muteBtn">🔊</button> <button class="btn" id="pauseBtn">⏸</button></span></div>
+  <div class="row"><span id="lvTxt">Lv.1</span><span id="timeTxt">0:00</span><span id="killTxt">擊殺 0</span></div>
   <div class="bar" style="margin-top:6px"><div id="hpFill"></div></div>
   <div id="bossWrap"><div id="bossName" style="text-align:center;font-weight:900;color:#ff8a80;text-shadow:0 2px 4px #000">弗利札</div>
   <div class="bar"><div id="bossFill"></div></div></div>
 </div>
+<button id="setBtn" type="button" aria-label="設定">⚙️<small>設定</small></button>
 <div id="weapPanel"><button id="weapToggle" type="button">🎒 已領招式 <span id="weapCount"></span> ▾</button><div id="weapBar"></div><div id="weapTip" class="hidden"></div></div>
 <div class="overlay" id="startScr">
   <h1>七龍珠Z<br>氣功特攻</h1>
@@ -75,6 +87,7 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
   <p id="saveTxt" style="color:#8fd3ff"></p>
   <button class="big alt hidden" id="continueBtn">繼續上次戰鬥</button>
   <button class="big" id="startBtn">開始戰鬥</button>
+  <button class="fsBtn" id="setBtnStart" type="button">⚙️ 設定（音效／全屏）</button>
   <button class="fsBtn" id="fsBtn" type="button">⛶ 全屏模式</button>
   <p class="fsNote" id="fsNote">全屏後比較不會誤觸瀏覽器工具列與返回手勢</p>
   <p style="font-size:12px;color:#9fb6d8;margin-top:12px">戰鬥中會自動存檔，關掉頁面也能回來繼續<br>地圖擴大了，鏡頭會跟著悟空移動</p>
@@ -82,6 +95,17 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <div class="overlay hidden" id="levelScr"><h1 style="font-size:26px">升級！選擇技能</h1><div class="cards" id="cards"></div></div>
 <div class="overlay hidden" id="overScr"><h1 id="overTitle">戰鬥結束</h1><p id="overTxt"></p><button class="big" id="retryBtn">再戰一場</button></div>
 <div class="overlay hidden" id="pauseScr"><h1 style="font-size:26px">暫停</h1><p>💾 進度已自動存檔<br>關掉頁面也能回來繼續這場戰鬥</p><button class="big" id="resumeBtn">繼續</button><button class="fsBtn" id="fsBtn2" type="button">⛶ 全屏模式</button><p class="fsNote" id="fsNote2"></p></div>
+<div class="overlay hidden" id="settingsScr" style="z-index:20"><h1 style="font-size:28px">⚙️ 設定</h1>
+<div class="setBox">
+  <div class="setRow"><span>🔊 音效</span><button class="setBtn2" id="muteSetBtn" type="button" style="width:auto">開啟中</button></div>
+  <div class="setRow"><span>音量</span><input id="volRange" type="range" min="0" max="100" step="5" value="90" aria-label="音量"><span id="volTxt">90%</span></div>
+  <button class="setBtn2" id="fsBtn3" type="button">⛶ 全屏模式</button>
+  <p class="fsNote" id="fsNote3" style="margin-top:0"></p>
+  <button class="setBtn2" id="pauseSetBtn" type="button">⏸ 暫停</button>
+  <button class="setBtn2 primary" id="closeSetBtn" type="button">▶ 繼續遊戲</button>
+  <button class="setBtn2 danger" id="restartSetBtn" type="button">🔄 重新開始</button>
+  <button class="setBtn2" id="homeSetBtn" type="button">🏠 回首頁</button>
+</div></div>
 <div class="overlay" id="rotate"><h1 style="font-size:24px">📱 請將手機轉為直式</h1></div>
 </div></div>
 <script>
@@ -114,10 +138,11 @@ const IMG={};
 for(const k in IMG_SRC){const im=new Image();im.src=IMG_SRC[k];IMG[k]=im;}
 // ===== audio =====
 let AC=null,masterGain=null,muted=localStorage.getItem('dbSurvMute')==='1'; // 預設有聲；只有使用者按過靜音才存 '1'
+let volLevel=Math.min(100,Math.max(0,parseInt(localStorage.getItem('dbSurvVol')||'90',10)||90));
 function ensureAudio(){try{
   if(!AC){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;
    AC=new Ctx();
-   masterGain=AC.createGain();masterGain.gain.value=.9;
+   masterGain=AC.createGain();masterGain.gain.value=volLevel/100;
    // 壓縮器防止多音效疊加爆音/刺耳
    if(AC.createDynamicsCompressor){const comp=AC.createDynamicsCompressor();
     comp.threshold.value=-18;comp.knee.value=18;comp.ratio.value=8;
@@ -151,12 +176,11 @@ sBoss=()=>{beep(196,.45,'sawtooth',.085,0);setTimeout(()=>beep(147,.5,'sawtooth'
 sSurge=()=>{beep(220,.4,'sawtooth',.075,220);setTimeout(()=>beep(220,.4,'sawtooth',.075,220),220);},
 sTransform=()=>{beep(220,.5,'sawtooth',.08,880);setTimeout(()=>beep(440,.45,'sawtooth',.07,880),160);};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
-function updateMuteBtn(){const b=document.getElementById('muteBtn');b.textContent=muted?'🔇':'🔊';
+function updateMuteBtn(){const b=document.getElementById('muteSetBtn');if(!b)return;b.textContent=muted?'🔇 已靜音':'🔊 開啟中';
  b.title=muted?'音效已靜音，點按開啟':'音效開啟中，點按靜音';b.setAttribute('aria-label',b.title);}
+function setMuted(v){muted=v;try{localStorage.setItem('dbSurvMute',muted?'1':'0');}catch(_){}
+ updateMuteBtn();if(!muted)unlockAudio(true);} // 取消靜音時在手勢中解鎖並播測試音確認
 updateMuteBtn();
-document.getElementById('muteBtn').onclick=e=>{e.stopPropagation();muted=!muted;
- try{localStorage.setItem('dbSurvMute',muted?'1':'0');}catch(_){}
- updateMuteBtn();if(!muted)unlockAudio(true);}; // 取消靜音時在手勢中解鎖並播測試音確認
 // ===== state =====
 let state='menu',time=0,kills=0,shake=0,spawnT=0,wave=1,bossSpawned=false,boss=null,nextBossT=150,bossCount=0,bossKills=0,stageIdx=0,transformFx=0,planetIdx=0,planetFx=0;
 let nextSurgeT=180,surgeWarnT=0,surgeT=0,surgeSpawnT=0,surgeSpawned=0,surgeQuota=0,surgeCount=0,surgeWarn=0; // 敵人狂潮：每 3 分鐘一次，先警告再湧入
@@ -539,9 +563,8 @@ function fsNoteText(){
  return '全屏後比較不會誤觸瀏覽器工具列與返回手勢';}
 function updateFsUI(){
  const on=!!fsElement(),label=on?'⛶ 退出全屏':'⛶ 全屏模式';
- for(const id of ['fsBtn','fsBtn2']){const b=document.getElementById(id);if(b)b.textContent=label;}
- for(const id of ['fsNote','fsNote2']){const n=document.getElementById(id);if(n)n.textContent=fsNoteText();}
- const hud=document.getElementById('fsHudBtn');if(hud)hud.textContent=on?'🗗':'⛶';}
+ for(const id of ['fsBtn','fsBtn2','fsBtn3']){const b=document.getElementById(id);if(b)b.textContent=label;}
+for(const id of ['fsNote','fsNote2','fsNote3']){const n=document.getElementById(id);if(n)n.textContent=fsNoteText();}}
 async function toggleFullscreen(e){
  if(e){e.preventDefault();e.stopPropagation();}
  try{
@@ -554,7 +577,7 @@ async function toggleFullscreen(e){
    try{screen.orientation&&screen.orientation.lock&&await screen.orientation.lock('portrait');}catch(_){}}
  }catch(_){updateFsUI();}
  setTimeout(resize,80);setTimeout(updateFsUI,150);}
-for(const id of ['fsBtn','fsBtn2','fsHudBtn']){const b=document.getElementById(id);
+for(const id of ['fsBtn','fsBtn2','fsBtn3']){const b=document.getElementById(id);
  if(b){b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',toggleFullscreen);}}
 updateFsUI();
 // ===== 防瀏覽器誤觸：捲動/下拉更新/雙擊放大/長按選單/捏合縮放 =====
@@ -588,11 +611,45 @@ addEventListener('pointermove',e=>{
 const endJoy=e=>{if(joy&&e.pointerId===joy.id)joy=null;};
 addEventListener('pointerup',endJoy);addEventListener('pointercancel',endJoy);
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
- if(e.key==='p'||e.key==='Escape')togglePause();});
+ if(e.key==='p'||e.key==='Escape'){if(!document.getElementById('settingsScr').classList.contains('hidden'))closeSettings();else togglePause();}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function togglePause(){if(state==='play'){saveGame();state='pause';document.getElementById('pauseScr').classList.remove('hidden');}
  else if(state==='pause'){state='play';document.getElementById('pauseScr').classList.add('hidden');}}
-document.getElementById('pauseBtn').onclick=e=>{e.stopPropagation();togglePause();};
+// ===== 設定面板（大按鈕在右側小地圖上方，拇指好點）=====
+let settingsReturn=null;
+function openSettings(e){if(e){e.preventDefault();e.stopPropagation();}
+ if(!document.getElementById('settingsScr').classList.contains('hidden'))return;
+ settingsReturn=state;
+ if(state==='play'){saveGame();state='pause';}
+ document.getElementById('pauseScr').classList.add('hidden');
+ updateMuteBtn();updateFsUI();
+ const vr=document.getElementById('volRange');vr.value=volLevel;document.getElementById('volTxt').textContent=volLevel+'%';
+ document.getElementById('pauseSetBtn').textContent=(settingsReturn==='play'||settingsReturn==='pause')?'⏸ 暫停':'⏸ 暫停（尚未開始）';
+ document.getElementById('closeSetBtn').textContent=settingsReturn==='menu'?'✕ 關閉設定':'▶ 繼續遊戲';
+ document.getElementById('settingsScr').classList.remove('hidden');}
+function closeSettings(){document.getElementById('settingsScr').classList.add('hidden');
+ if(settingsReturn==='play')state='play';
+ else if(settingsReturn==='pause'){state='pause';document.getElementById('pauseScr').classList.remove('hidden');}
+ else if(settingsReturn)state=settingsReturn;
+ settingsReturn=null;}
+for(const id of ['setBtn','setBtnStart']){const b=document.getElementById(id);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();});
+ b.addEventListener('click',openSettings);}
+document.getElementById('settingsScr').addEventListener('pointerdown',e=>e.stopPropagation());
+document.getElementById('closeSetBtn').onclick=e=>{e.stopPropagation();closeSettings();};
+document.getElementById('muteSetBtn').onclick=e=>{e.stopPropagation();setMuted(!muted);};
+document.getElementById('volRange').addEventListener('input',e=>{volLevel=+e.target.value;
+ document.getElementById('volTxt').textContent=volLevel+'%';
+ try{localStorage.setItem('dbSurvVol',String(volLevel));}catch(_){}
+ if(masterGain)masterGain.gain.value=volLevel/100;});
+document.getElementById('volRange').addEventListener('change',()=>{if(!muted)unlockAudio(true);});
+document.getElementById('pauseSetBtn').onclick=e=>{e.stopPropagation();
+ document.getElementById('settingsScr').classList.add('hidden');settingsReturn=null;
+ if(state==='play'||state==='pause'){state='pause';saveGame();document.getElementById('pauseScr').classList.remove('hidden');}};
+document.getElementById('restartSetBtn').onclick=e=>{e.stopPropagation();
+ document.getElementById('settingsScr').classList.add('hidden');settingsReturn=null;startGame();};
+document.getElementById('homeSetBtn').onclick=e=>{e.stopPropagation();saveGame();
+ if(IN_FRAME)history.back();else location.href='../';};
 document.getElementById('resumeBtn').onclick=togglePause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveGame();if(state==='play')togglePause();}});
 addEventListener('pagehide',saveGame);
