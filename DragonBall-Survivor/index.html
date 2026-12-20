@@ -185,26 +185,28 @@ sHit=()=>beep(760,.055,'triangle',.032,-260),
 sGem=()=>beep(1560,.07,'sine',.04,520),sLvl=()=>{beep(784,.12,'sine',.06);setTimeout(()=>beep(1175,.16,'sine',.06),90);},
 sHurt=()=>beep(620,.16,'triangle',.065,-330),
 sBoom=(size)=>{size=size||2;const now=performance.now();
- // 分級爆炸：1小爆(擊殺) 2中爆(招式/Boss招) 3大爆(元氣彈/Boss死亡/狂潮)；節流避免疊加爆音
+ // 爆炸不是雷聲：瞬間 crack 爆裂 + boom 衝擊波快速下墜 + 碎片噪聲短衰減；不拖長轟鳴尾巴
+ // 總長：小爆約0.30s 中爆約0.50s 大爆約0.80s；節流避免疊加爆音
  if(size===1&&sBoom._1&&now-sBoom._1<110)return;if(size===2&&sBoom._2&&now-sBoom._2<150)return;if(size===3&&sBoom._3&&now-sBoom._3<250)return;
  sBoom['_'+size]=now;
- const C={1:{d:.45,sub:150,subEnd:45,subV:.075,mid:340,midEnd:110,midV:.05,nV:.065,nFc:1900,nEnd:260,crack:.03,echo:0},
-  2:{d:.85,sub:175,subEnd:32,subV:.105,mid:390,midEnd:78,midV:.075,nV:.095,nFc:2700,nEnd:170,crack:.045,echo:.16},
-  3:{d:1.45,sub:195,subEnd:26,subV:.13,mid:430,midEnd:62,midV:.095,nV:.12,nFc:3500,nEnd:110,crack:.06,echo:.22}}[size];
- // 衝擊爆裂：高頻噪聲瞬間炸開（迫力起點，不是噗聲）
- noiseBurst(.14,C.crack,5200,{type:'highpass',pow:.6,cap:.12});
- // 主爆炸噪聲：寬頻炸開後低通掃下，轟鳴衰減
- noiseBurst(C.d,C.nV,C.nFc,{fcEnd:C.nEnd,pow:1.35,cap:.20});
- // 低頻轟鳴下墜（耳機/大喇叭的重量感）
- beep(C.sub,C.d,'sine',C.subV,C.subEnd-C.sub);
- // 中頻衝擊層（手機小喇叭也聽得出衝擊）
- beep(C.mid,C.d*.62,'triangle',C.midV,C.midEnd-C.mid);
- beep(C.mid*2.02,C.d*.4,'sine',C.midV*.45,-C.mid*1.2);
- // 殘響：延遲的低頻迴聲衰減（大爆兩段）
- if(C.echo){noiseBurst(C.d*.7,C.nV*.45,700,{fcEnd:120,delay:C.echo,pow:1.6,cap:.12});
-  beep(C.sub*.72,C.d*.7,'sine',C.subV*.5,-C.sub*.45,C.echo);}
- if(size===3){noiseBurst(1.0,C.nV*.3,520,{fcEnd:90,delay:.42,pow:1.8,cap:.10});
-  beep(88,1.0,'sine',.055,-48,.42);}
+ const C={1:{noise:.30,sub:.20,mid:.16,crack:.025,subF:165,subEnd:42,subV:.10,midF:380,midEnd:95,midV:.07,nV:.09,nFc:5200,nEnd:320,echo:0},
+  2:{noise:.50,sub:.34,mid:.28,crack:.035,subF:185,subEnd:34,subV:.13,midF:430,midEnd:72,midV:.095,nV:.12,nFc:6400,nEnd:220,echo:.13},
+  3:{noise:.80,sub:.52,mid:.42,crack:.05,subF:205,subEnd:27,subV:.16,midF:480,midEnd:55,midV:.12,nV:.15,nFc:7600,nEnd:150,echo:.17}}[size];
+ // 1) 起點尖銳 crack：極短寬頻爆裂，attack 近乎瞬間
+ noiseBurst(C.crack,.11,2800,{type:'highpass',pow:.35,cap:.18});
+ beep(950,C.crack+.015,'sine',.05,-720);
+ // 2) 主爆裂噪聲：寬頻炸開後快速低通掃下，pow 大讓尾巴迅速消失（不是雷聲長轟隆）
+ noiseBurst(C.noise,C.nV,C.nFc,{fcEnd:C.nEnd,pow:2.6,cap:.24});
+ // 3) boom 衝擊波：低頻 punch 快速下墜，短促有壓迫感就收掉
+ beep(C.subF,C.sub,'sine',C.subV,C.subEnd-C.subF);
+ // 4) 中頻衝擊層：手機喇叭聽得出的 punch 本體
+ beep(C.midF,C.mid,'triangle',C.midV,C.midEnd-C.midF);
+ beep(C.midF*1.98,C.mid*.62,'sine',C.midV*.5,-C.midF*1.25);
+ // 5) 碎片/火焰短噪聲：中高頻快速衰減，補爆炸質感
+ noiseBurst(C.noise*.55,C.nV*.45,1800,{type:'bandpass',fcEnd:500,q:.8,pow:2.2,cap:.12,delay:.012});
+ // 6) 少量短殘響：只在中/大爆，延遲短、衰減快，不拖成雷聲
+ if(C.echo){noiseBurst(C.noise*.62,C.nV*.34,620,{fcEnd:140,delay:C.echo,pow:2.8,cap:.11});
+  beep(C.subF*.66,C.sub*.72,'sine',C.subV*.42,-C.subF*.42,C.echo);}
 },
 sBoss=()=>{beep(392,.34,'triangle',.075,0);setTimeout(()=>beep(311,.42,'triangle',.075,0),170);setTimeout(()=>beep(466,.3,'sine',.045,0),360);},
 sSurge=()=>{beep(587,.28,'triangle',.065,294);setTimeout(()=>beep(587,.28,'triangle',.065,294),230);},
