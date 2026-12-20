@@ -108,7 +108,7 @@ const ETYPES={
  recoome:{img:'recoome',hp:150,sp:44,r:28,dmg:16,xp:4,range:false,score:1},
  ginyu:{img:'ginyu',hp:95,sp:56,r:25,dmg:12,xp:3,range:true,score:1},
  cell:{img:'cell',hp:80,sp:78,r:24,dmg:12,xp:3,range:false,score:1},
- frieza:{img:'frieza',hp:2600,sp:40,r:40,dmg:22,xp:30,range:true,score:1}};
+ frieza:{img:'frieza',hp:2200,sp:38,r:40,dmg:20,xp:30,range:true,score:1}};
 const SKILLS=[
  {id:'multi',ic:'✨',nm:'多重氣功彈',ds:'氣功彈 +1 發',max:5,apply:()=>P.shots++},
  {id:'dmg',ic:'💥',nm:'氣功強化',ds:'傷害 +35%',max:99,apply:()=>P.dmg*=1.35},
@@ -137,13 +137,14 @@ function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;next
  document.getElementById('bossWrap').style.display='none';}
 function spawnEnemy(type){
  const t=ETYPES[type];
- const hpMul=1+(wave-1)*.36+time/190;
+ const hpMul=1+(wave-1)*.28+time/240; // 回到最早版血量成長（.36→.28）
  // 從畫面邊緣外一小段出生，馬上進場（舊版出生太遠，走進來要好幾秒造成空場）
- const side=Math.floor(Math.random()*4),m=54;let sx,sy;
+ const side=Math.floor(Math.random()*4),m=90; // 邊緣出生防空場，但留反應距離補償
+ let sx,sy;
  if(side===0){sx=Math.random()*W;sy=-m;}else if(side===1){sx=W+m;sy=Math.random()*H;}
  else if(side===2){sx=Math.random()*W;sy=H+m;}else{sx=-m;sy=Math.random()*H;}
  const e={type,img:t.img,x:sx,y:sy,
-  hp:t.hp*hpMul,maxhp:t.hp*hpMul,sp:t.sp*(0.9+Math.random()*.25)*(1+wave*.015),r:t.r,dmg:t.dmg,xp:t.xp,
+  hp:t.hp*hpMul,maxhp:t.hp*hpMul,sp:t.sp*(0.88+Math.random()*.22)*(1+wave*.01),r:t.r,dmg:t.dmg,xp:t.xp,
   range:t.range,shootT:1.5+Math.random()*2,flash:0,wob:Math.random()*9,hitT:0,pat:0,patT:0,kx:0,ky:0,pop:0};
  enemies.push(e);return e;}
 function spawnBoss(){boss=spawnEnemy('frieza');boss.x=W/2;boss.y=-70;bossSpawned=true;
@@ -215,7 +216,7 @@ document.getElementById('pauseBtn').onclick=e=>{e.stopPropagation();togglePause(
 document.getElementById('resumeBtn').onclick=togglePause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')togglePause();});
 function startGame(){reset();state='play';
- for(let i=0;i<4;i++)spawnEnemy('soldier'); // 開場溫和起步，先來 4 隻熱身
+ for(let i=0;i<3;i++)spawnEnemy('soldier'); // 開場先來 3 隻熱身（最早版節奏）
  document.getElementById('startScr').classList.add('hidden');
  document.getElementById('overScr').classList.add('hidden');}
 document.getElementById('startBtn').onclick=startGame;
@@ -235,18 +236,16 @@ function update(dt){
  P.x=Math.max(24,Math.min(W-24,P.x));P.y=Math.max(IN_FRAME?158:90,Math.min(H-30,P.y));
  P.inv=Math.max(0,P.inv-dt);
  if(P.regen)P.hp=Math.min(P.maxhp,P.hp+P.regen*dt);
- // spawn（開場溫和、隨波次逐步加壓：第1波約1.1秒一隻、下限5隻，第3波後才到舊版密度）
+ // spawn（開場溫和、隨波次逐步加壓：回到最早版節奏，無下限加速）
  spawnT-=dt;
- let interval=Math.max(.38,1.24-wave*.14); // w1=1.10 w2=.96 w3=.82 w4=.68 w5=.54
- let cap=Math.min(46,8+wave*4); // w1=12 w2=16 w3=20 w4=24 w5=28
- const floor=Math.min(18,3+wave*2); // 場上敵人下限 w1=5 w2=7 w3=9 w4=11 w5=13
- if(boss){interval*=1.7;cap=Math.max(floor,cap-8);} // Boss 在場時放慢補兵，避免疊加爆量
- if(spawnT<=0&&enemies.length<cap){spawnT=enemies.length<floor?interval*.55:interval;
+ let interval=Math.max(.62,1.52-wave*.13); // 回到最早版 w1=1.39 w2=1.26 w3=1.13 w4=1.00 w5=.87
+ let cap=Math.min(34,6+wave*3); // w1=9 w2=12 w3=15 w4=18 w5=21
+  if(boss){interval*=1.8;cap=Math.max(6,cap-8);} // Boss 在場時放慢補兵，避免疊加爆量
+ if(spawnT<=0&&enemies.length<cap){spawnT=interval; // 無下限加速補兵
   let type='soldier';const r=Math.random();
   if(wave>=2&&r<.14)type='cell';else if(wave>=3&&r<.30)type='ginyu';else if(wave>=4&&r<.42)type='recoome';
   spawnEnemy(type);
-  if(!boss&&wave>=3&&enemies.length<floor-4)spawnEnemy('soldier');
-  if(!boss&&wave>=5&&Math.random()<.3)spawnEnemy('soldier');}
+  } // 不雙倍生怪
  if(!bossSpawned&&time>=nextBossT&&!boss)spawnBoss();
  // ult
  if(P.ultLv>0){P.ultT-=dt;if(P.ultT<=0&&!ultFx){P.ultT=Math.max(9,19-P.ultLv*2);
@@ -343,20 +342,20 @@ function update(dt){
   if(e.range&&d<230){mvx*=-.55;mvy*=-.55;}
   if(e===boss){e.patT-=dt;
    if(e.patT<=0){e.pat=(e.pat+1)%3;e.patT=3.2;
-    if(e.pat===1){for(let i=0;i<14;i++){const a=i/14*6.283;
-      ebullets.push({x:e.x,y:e.y,vx:Math.cos(a)*165,vy:Math.sin(a)*165,r:8,t:4});}sBoom();}
+    if(e.pat===1){for(let i=0;i<12;i++){const a=i/12*6.283;
+      ebullets.push({x:e.x,y:e.y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,r:8,t:4});}sBoom();}
     if(e.pat===2){for(let i=-2;i<=2;i++){const a=Math.atan2(dy,dx)+i*.22;
-      ebullets.push({x:e.x,y:e.y,vx:Math.cos(a)*250,vy:Math.sin(a)*250,r:9,t:4});}sShoot();}}
+      ebullets.push({x:e.x,y:e.y,vx:Math.cos(a)*225,vy:Math.sin(a)*225,r:9,t:4});}sShoot();}}
    if(e.pat===0){mvx=dx/d;mvy=dy/d;}else{mvx*=.25;mvy*=.25;}}
   e.x+=mvx*e.sp*dt;e.y+=mvy*e.sp*dt;
   if(e.range&&e!==boss){e.shootT-=dt;
-   if(e.shootT<=0&&d<430){e.shootT=2.4+Math.random()*1.2;
-    ebullets.push({x:e.x,y:e.y,vx:dx/d*225,vy:dy/d*225,r:8,t:3.5});beep(520,.08,'square',.02,-260);}}
+   if(e.shootT<=0&&d<430){e.shootT=2.9+Math.random()*1.3;
+    ebullets.push({x:e.x,y:e.y,vx:dx/d*205,vy:dy/d*205,r:8,t:3.5});beep(520,.08,'square',.02,-260);}}
   e.hitT-=dt;
   if(d<e.r+P.r-6&&e.hitT<=0){e.hitT=.8;hurtPlayer(e.dmg);}}
  enemies=enemies.filter(e=>!e.dead);
  for(const b of ebullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;
-  if((b.x-P.x)**2+(b.y-(P.y-6))**2<(b.r+P.r-8)**2){b.t=0;hurtPlayer(11);}}
+  if((b.x-P.x)**2+(b.y-(P.y-6))**2<(b.r+P.r-8)**2){b.t=0;hurtPlayer(9);}}
  ebullets=ebullets.filter(b=>b.t>0&&b.x>-50&&b.x<W+50&&b.y>-50&&b.y<H+50);
  // gems
  for(const g of gems){const dx=P.x-g.x,dy=P.y-g.y,d=Math.hypot(dx,dy)||1;
