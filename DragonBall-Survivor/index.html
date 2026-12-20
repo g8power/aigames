@@ -7,6 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-title" content="氣功特攻">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>七龍珠Z：氣功特攻</title>
@@ -64,6 +68,10 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 .setBtn2:active{transform:scale(.97)}
 .setBtn2.primary{background:linear-gradient(180deg,#FF8C00,#FF4500);border-color:#fff}
 .setBtn2.danger{border-color:rgba(255,120,120,.9);color:#ffcdd2}
+.fsSteps{text-align:left;width:min(92vw,360px);background:rgba(255,255,255,.08);border:1px solid rgba(255,215,0,.55);border-radius:18px;padding:14px 16px;margin-top:12px;line-height:1.75;font-weight:800;color:#eaf2ff}
+.fsSteps b{color:#FFD700}
+.fsSteps .step{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.fsSteps .num{flex:none;width:28px;height:28px;border-radius:50%;background:#FF8C00;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
 #volRange{flex:1;min-height:48px;accent-color:#FFD700;touch-action:auto}
 #muteSetBtn{min-width:96px;min-height:52px}
 </style>
@@ -105,6 +113,20 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
   <button class="setBtn2 primary" id="closeSetBtn" type="button">▶ 繼續遊戲</button>
   <button class="setBtn2 danger" id="restartSetBtn" type="button">🔄 重新開始</button>
   <button class="setBtn2" id="homeSetBtn" type="button">🏠 回首頁</button>
+</div></div>
+<div class="overlay hidden" id="fsHelp" style="z-index:40"><h1 style="font-size:27px">📱 iPhone 全屏教學</h1>
+<p>iPhone Safari <b style="color:#FFD700">不支援網頁按鈕直接全屏</b><br>按了沒反應是 Safari 限制，不是遊戲壞掉<br>照下面做一次，之後從圖示開就是真全屏</p>
+<div class="fsSteps">
+<div class="step"><span class="num">1</span><span>先點下方<b>「開啟遊戲直達頁」</b><br><small style="color:#9fb6d8">重要：不要從遊戲首頁加入，否則圖示會開到首頁</small></span></div>
+<div class="step"><span class="num">2</span><span>在直達頁點 Safari 下方<b>分享鈕</b>（方框＋向上箭頭 ⬆️）</span></div>
+<div class="step"><span class="num">3</span><span>往下滑選<b>「加入主畫面」</b> → 右上角<b>「加入」</b></span></div>
+<div class="step"><span class="num">4</span><span>回主畫面點<b>「氣功特攻」圖示</b>開啟<br>沒有 Safari 工具列，就是全屏 ✅</span></div>
+</div>
+<p class="fsNote">暫時不想加入主畫面：把 Safari 工具列往下滑收起，或點網址列旁的收起圖示，也能少一點誤觸；但真正全屏還是主畫面模式。</p>
+<div class="setBox">
+<button class="setBtn2 primary" id="fsDirectBtn" type="button">↗️ 開啟遊戲直達頁</button>
+<button class="setBtn2" id="fsCopyBtn" type="button">📋 複製直達連結</button>
+<button class="setBtn2" id="fsCloseBtn" type="button">知道了，關閉</button>
 </div></div>
 <div class="overlay" id="rotate"><h1 style="font-size:24px">📱 請將手機轉為直式</h1></div>
 </div></div>
@@ -595,31 +617,48 @@ function continueGame(){unlockAudio(true);
 }
 // ===== 全屏模式 =====
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_IPHONE=/iPhone|iPod/.test(navigator.userAgent);
 const FS_OK=!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
 function fsElement(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
+function isStandalone(){return !!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||(window.matchMedia&&matchMedia('(display-mode: fullscreen)').matches));}
 function fsNoteText(){
+ if(isStandalone())return '✅ 已是主畫面全屏模式，沒有 Safari 工具列';
  if(fsElement())return '已進入全屏，再按一次可退出';
- if(!FS_OK&&IS_IOS)return 'iPhone Safari 不支援網頁元素全屏：點 Safari 分享鈕 →「加入主畫面」，從主畫面圖示開啟就是全屏，比較不會誤觸工具列';
- if(!FS_OK)return '此瀏覽器不支援全屏，請用瀏覽器選單的全屏/加入主畫面';
+ if(IS_IPHONE||!FS_OK)return 'iPhone 要用「加入主畫面」才是真全屏，點按鈕看教學';
  return '全屏後比較不會誤觸瀏覽器工具列與返回手勢';}
 function updateFsUI(){
- const on=!!fsElement(),label=on?'⛶ 退出全屏':'⛶ 全屏模式';
+ const on=!!fsElement()||isStandalone();
+ const label=isStandalone()?'✅ 已全屏（主畫面模式）':on?'⛶ 退出全屏':(IS_IPHONE||!FS_OK)?'📱 iPhone 全屏教學':'⛶ 全屏模式';
  for(const id of ['fsBtn','fsBtn2','fsBtn3']){const b=document.getElementById(id);if(b)b.textContent=label;}
-for(const id of ['fsNote','fsNote2','fsNote3']){const n=document.getElementById(id);if(n)n.textContent=fsNoteText();}}
+ for(const id of ['fsNote','fsNote2','fsNote3']){const n=document.getElementById(id);if(n)n.textContent=fsNoteText();}}
+function showFsHelp(){document.getElementById('fsHelp').classList.remove('hidden');}
+function hideFsHelp(){document.getElementById('fsHelp').classList.add('hidden');setTimeout(resize,60);}
 async function toggleFullscreen(e){
  if(e){e.preventDefault();e.stopPropagation();}
+ if(isStandalone()){updateFsUI();return;}
+ // iPhone Safari 沒有元素全屏 API：不要假裝有反應，直接開教學
+ if(IS_IPHONE||!FS_OK){showFsHelp();return;}
  try{
   if(fsElement()){await (document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen());}
   else{
    const target=document.getElementById('wrap')||document.documentElement;
    if(target.requestFullscreen)await target.requestFullscreen({navigationUI:'hide'}).catch(()=>target.requestFullscreen());
    else if(target.webkitRequestFullscreen)target.webkitRequestFullscreen();
-   else{updateFsUI();const n=document.getElementById(state==='pause'?'fsNote2':'fsNote');if(n)n.textContent=fsNoteText();return;}
    try{screen.orientation&&screen.orientation.lock&&await screen.orientation.lock('portrait');}catch(_){}}
- }catch(_){updateFsUI();}
+ }catch(err){showFsHelp();}
  setTimeout(resize,80);setTimeout(updateFsUI,150);}
 for(const id of ['fsBtn','fsBtn2','fsBtn3']){const b=document.getElementById(id);
  if(b){b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',toggleFullscreen);}}
+document.getElementById('fsCloseBtn').addEventListener('click',e=>{e.stopPropagation();hideFsHelp();});
+document.getElementById('fsDirectBtn').addEventListener('click',e=>{e.stopPropagation();
+ const url=new URL(location.pathname,location.origin).href;
+ if(IN_FRAME){window.open(url,'_blank');}else{location.href=url;}});
+document.getElementById('fsCopyBtn').addEventListener('click',async e=>{e.stopPropagation();
+ const url=new URL(location.pathname,location.origin).href,btn=e.currentTarget;
+ try{await navigator.clipboard.writeText(url);btn.textContent='✅ 已複製，貼到 Safari 開啟';}
+ catch(_){btn.textContent=url;}
+ setTimeout(()=>btn.textContent='📋 複製直達連結',2600);});
+if(window.matchMedia){try{matchMedia('(display-mode: standalone)').addEventListener('change',()=>{resize();updateFsUI();});}catch(_){}}
 updateFsUI();
 // ===== 防瀏覽器誤觸：捲動/下拉更新/雙擊放大/長按選單/捏合縮放 =====
 document.addEventListener('touchmove',e=>{if(state!=='play'&&e.target.closest&&e.target.closest('.overlay'))return;e.preventDefault();},{passive:false});
