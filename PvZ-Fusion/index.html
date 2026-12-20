@@ -31,11 +31,29 @@ function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight
  document.getElementById('rotate').style.display=(H>W)?'flex':'none';layout();}
 addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,200));
 if(window.visualViewport)visualViewport.addEventListener('resize',resize);
-function goFS(){const el=document.documentElement;const r=el.requestFullscreen||el.webkitRequestFullscreen;
+const DIRECT_URL='https://g8power.github.io/aigames/PvZ-Fusion/?v=20261220v7';
+function isStandalone(){return !!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches);}
+function goFS(){if(isStandalone()){showFSHelp();return;}
+ const el=document.documentElement;const r=el.requestFullscreen||el.webkitRequestFullscreen;
  if(r){try{const p=r.call(el);if(p&&p.catch)p.catch(()=>showFSHelp());if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){showFSHelp();}}
  else showFSHelp();}
 document.getElementById('fsBtn').onclick=goFS;
-function showFSHelp(){openModal('<h2>📱 iPhone 全屏教學</h2><div class="row">iPhone Safari 不支援網頁按鈕全屏，請這樣做：</div><div class="row">1️⃣ 點 Safari 分享鈕（方框＋向上箭頭）</div><div class="row">2️⃣ 選「加入主畫面」→「加入」</div><div class="row">3️⃣ 從主畫面圖示開啟，橫拿手機就是全屏，沒有工具列</div>');}
+window.openDirectPage=function(){window.open(DIRECT_URL,'_blank');};
+window.copyDirectLink=function(btn){const done=()=>{if(btn)btn.textContent='✅ 已複製直達連結';};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(DIRECT_URL).then(done).catch(()=>prompt('複製這個連結',DIRECT_URL));
+ else prompt('複製這個連結',DIRECT_URL);};
+function showFSHelp(){const st=isStandalone();
+ openModal('<h2>📱 '+(st?'已全屏（主畫面模式）':'開啟獨立頁／加入主畫面')+'</h2>'
+ +(st?'<div class="row">✅ 現在就是從主畫面圖示開啟的獨立全屏，橫拿手機直接玩，沒有 Safari 工具列。</div>'
+ :'<div class="row">想像 App 一樣全屏玩，請照下面做（只要做一次）：</div>'
+ +'<div class="row">1️⃣ 先點下面「開啟遊戲直達頁」，離開 aigames 首頁</div>'
+ +'<div class="row">2️⃣ 在直達頁點 Safari 分享鈕（方框＋向上箭頭）</div>'
+ +'<div class="row">3️⃣ 選「加入主畫面」→「加入」（名稱會是「植物融合」）</div>'
+ +'<div class="row">4️⃣ 從主畫面「植物融合」圖示開啟，橫拿手機就是全屏</div>'
+ +'<div class="row">⚠️ 不要從 aigames 遊戲首頁加入主畫面，圖示會開到首頁、不是植物融合。</div>')
+ +'<div class="row"><button class="btn" style="width:100%" onclick="openDirectPage()">↗️ 開啟遊戲直達頁</button></div>'
+ +'<div class="row"><button class="btn" style="width:100%" onclick="copyDirectLink(this)">📋 複製直達連結</button></div>'
+ +'<div class="row" style="word-break:break-all;font-size:13px">'+DIRECT_URL+'</div>');}
 function openModal(html){const m=document.getElementById('modal');document.getElementById('modalBox').innerHTML=html+'<button class="btn close" onclick="document.getElementById(\'modal\').style.display=\'none\'">關閉</button>';m.style.display='flex';}
 
 // ---------- 自製Q版素材（生成圖去背，非抓站素材） ----------
@@ -640,6 +658,7 @@ function showSettings(){
   +'<div class="row"><button class="btn" style="width:100%" onclick="backToGameMenu()">🏠 回遊戲選單</button></div>';
  html+='<div class="row"><button class="btn" style="width:100%" onclick="exitToHome()">↩ 回 aigames 首頁</button></div>'
  +'<div class="row"><button class="btn" style="width:100%" onclick="closeModal();goFS()">⛶ 全屏遊玩</button></div>'
+ +'<div class="row"><button class="btn" style="width:100%" onclick="showFSHelp()">'+(isStandalone()?'✅ 已全屏（主畫面模式）':'📱 開啟獨立頁／加入主畫面教學')+'</button></div>'
  +'<div class="row"><button class="btn" style="width:100%" onclick="toggleInfiniteSun()">☀️ 無限陽光實驗模式：'+(infiniteSun?'開':'關')+'（點切換）</button></div>';
  openModal(html);
 }
