@@ -141,7 +141,7 @@ function inView(x,y,m){m=m||90;const rx=RX(x),ry=RY(y);
  return rx>cam.x-m&&rx<cam.x+W+m&&ry>cam.y-m&&ry<cam.y+H+m;}
 const P={x:WORLD_W/2,y:WORLD_H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,moving:false,inv:0,fireT:0,
   dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
-  kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,partners:{}};
+  kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]};
 let enemies=[],bullets=[],ebullets=[],gems=[],parts=[],floats=[],beams=[],discs=[],spirals=[];
 let rings=[],screenFlash=0,flashC='255,255,255',hurtFlash=0,levelFx=0,bossWarn=0,ultFx=null,fxClock=0,partnerState={};
 const keys={};let joy=null;
@@ -185,6 +185,19 @@ const PARTNERS=[
  {id:'vegeta',ic:'🔵',nm:'達爾',ds:'伙伴達爾跟隨高速雙發氣功彈',col:'#64b5f6',rate:2.4,mul:.42,pierce:0,shots:2,spd:620},
  {id:'gohan',ic:'🟣',nm:'悟飯',ds:'伙伴悟飯跟隨三發散射氣功',col:'#ffb74d',rate:1.15,mul:.45,pierce:0,shots:3,spd:580},
  {id:'tien',ic:'🟡',nm:'天津飯',ds:'伙伴天津飯跟隨氣功砲（超高傷慢射）',col:'#fff176',rate:.42,mul:3,pierce:2,shots:1,spd:760}];
+// 伙伴獨立環繞槽位：依招募順序均分角度（1人正後方、2人左右、3人三角、4人四方、5人五角）
+// 舊版用伙伴在總表的位置算角度，克林(0)+天津飯(4) 在2人時角度差剛好一整圈→完全重疊
+function activePartnerList(){
+ const order=(P.partnerOrder||[]).filter(id=>(P.partners[id]||0)>0&&PARTNERS.some(pt=>pt.id===id));
+ for(const pt of PARTNERS)if((P.partners[pt.id]||0)>0&&!order.includes(pt.id))order.push(pt.id);
+ return order.map(id=>PARTNERS.find(pt=>pt.id===id));}
+function partnerSlotTarget(pt){
+ const act=activePartnerList(),n=Math.max(1,act.length);
+ let slot=act.findIndex(p=>p.id===pt.id);if(slot<0)slot=0;
+ const start=(n%2===1)?Math.PI/2:0; // 奇數一人站正後方(下方)，偶數左右/四方對稱
+ const a=start+Math.sin(time*.7)*.06+slot*(Math.PI*2/n); // 輕微搖曳，不整圈旋轉交叉
+ const rx=n>=4?142:128,ry=n>=4?100:90;
+ return {slot,n,tx:P.x+Math.cos(a)*rx,ty:P.y+Math.sin(a)*ry+4};}
 const BOSS_TYPES=[
  {type:'frieza',nm:'弗利札',col:'#e040fb',bar:'linear-gradient(90deg,#e040fb,#ff1744)'},
  {type:'cellboss',nm:'賽魯',col:'#66bb6a',bar:'linear-gradient(90deg,#2e7d32,#aeea00)'},
@@ -206,13 +219,13 @@ const SKILLS=[
  {id:'disc',ic:'🪚',nm:'氣圓斬',ds:'迴旋飛盤穿透敵人再飛回（升級數量/傷害）',max:5,apply:()=>{P.discLv++;P.discT=Math.min(P.discT,1);}},
  {id:'makan',ic:'🌀',nm:'魔貫光殺砲',ds:'蓄力高速螺旋彈，高傷全穿透',max:5,apply:()=>{P.makanLv++;P.makanT=Math.min(P.makanT,1.5);}},
  {id:'kai',ic:'🔴',nm:'界王拳',ds:'紅色氣焰光環：身邊持續傷害並擊退敵人',max:5,apply:()=>P.kaiLv++},
- ...PARTNERS.map(pt=>({id:'pt_'+pt.id,ic:pt.ic,nm:'伙伴・'+pt.nm,ds:pt.ds+'（升級強化）',max:5,apply:()=>{P.partners[pt.id]=(P.partners[pt.id]||0)+1;}})),
+ ...PARTNERS.map(pt=>({id:'pt_'+pt.id,ic:pt.ic,nm:'伙伴・'+pt.nm,ds:pt.ds+'（升級強化）',max:5,apply:()=>{if(!(P.partners[pt.id]>0)&&!P.partnerOrder.includes(pt.id))P.partnerOrder.push(pt.id);P.partners[pt.id]=(P.partners[pt.id]||0)+1;}})),
  {id:'ult',ic:'🌟',nm:'元氣彈',ds:'每 18 秒全屏大傷害（升級縮短冷卻）',max:5,apply:()=>{P.ultLv++;P.ultT=Math.min(P.ultT,3);}}];
 const skillLv={};
 function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;nextBossT=150;bossCount=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;partnerState={};
  Object.assign(P,{x:WORLD_W/2,y:WORLD_H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,inv:0,fireT:0,
  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
- kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,partners:{}});
+ kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]});
  enemies=[];bullets=[];ebullets=[];gems=[];parts=[];floats=[];beams=[];discs=[];spirals=[];
  rings=[];screenFlash=0;hurtFlash=0;levelFx=0;bossWarn=0;ultFx=null;saveT=0;lastWave=1;snapCam();updateWeapBar();
  for(const k in skillLv)delete skillLv[k];
@@ -301,7 +314,7 @@ function saveGame(){
  if(P.hp<=0||time<=0)return;
  try{
   const p={};for(const f of P_SAVE_FIELDS)p[f]=P[f];
-  const data={ver:SAVE_VER,savedAt:Date.now(),time,kills,spawnT,bossSpawned,nextBossT,bossCount,planetIdx,partners:Object.assign({},P.partners),
+  const data={ver:SAVE_VER,savedAt:Date.now(),time,kills,spawnT,bossSpawned,nextBossT,bossCount,planetIdx,partners:Object.assign({},P.partners),partnerOrder:(P.partnerOrder||[]).slice(),
    pendingLevel:state==='level',p,skillLv:Object.assign({},skillLv),
    bossIdx:boss?enemies.indexOf(boss):-1,
    enemies:enemies.filter(e=>!e.dead).map(e=>({type:e.type,x:Math.round(e.x),y:Math.round(e.y),
@@ -343,6 +356,9 @@ function continueGame(){
  // v1 遷移：殘像分身等級轉成伙伴克林
  P.partners=Object.assign({},d.partners||{});
  if(d.ver===1&&(skillLv.clone||0)>0){P.partners.krillin=Math.max(P.partners.krillin||0,skillLv.clone);skillLv.pt_krillin=P.partners.krillin;delete skillLv.clone;}
+ // 招募順序還原（舊存檔沒有就依總表順序補齊），站位依此重算不重疊
+ P.partnerOrder=(Array.isArray(d.partnerOrder)?d.partnerOrder:[]).filter(id=>(P.partners[id]||0)>0&&PARTNERS.some(pt=>pt.id===id));
+ for(const pt of PARTNERS)if((P.partners[pt.id]||0)>0&&!P.partnerOrder.includes(pt.id))P.partnerOrder.push(pt.id);
  PARTNERS.forEach(pt=>{if(P.partners[pt.id])skillLv['pt_'+pt.id]=P.partners[pt.id];});
  stageIdx=stageForLv(P.lv);partnerState={};
  enemies=(d.enemies||[]).map(se=>{const t=ETYPES[se.type]||ETYPES.soldier;
@@ -491,10 +507,9 @@ function update(dt){
  PARTNERS.forEach((pt,pi)=>{
   const lv=P.partners[pt.id]||0;if(!lv)return;
   let st=partnerState[pt.id];
-  if(!st)st=partnerState[pt.id]={x:P.x+Math.cos(pi*2.4)*112,y:P.y+Math.sin(pi*2.4)*76,face:1,fireT:Math.random()*.5};wrapPos(st);
-  const a=time*.55+pi*(6.283/Math.max(1,Object.keys(P.partners).filter(k=>P.partners[k]>0).length));
-  const tx=P.x+Math.cos(a)*112,ty=P.y+Math.sin(a)*76+4;
-  st.x+=wdx(tx,st.x)*Math.min(1,dt*5);st.y+=wdy(ty,st.y)*Math.min(1,dt*5);wrapPos(st);
+  const sl=partnerSlotTarget(pt);
+  if(!st)st=partnerState[pt.id]={x:sl.tx,y:sl.ty,face:1,fireT:Math.random()*.5};wrapPos(st);
+  st.x+=wdx(sl.tx,st.x)*Math.min(1,dt*6);st.y+=wdy(sl.ty,st.y)*Math.min(1,dt*6);wrapPos(st);
   const ptgt=nearestEnemy(st.x,st.y,560);
   if(ptgt)st.face=wdx(ptgt.x,st.x)>=0?1:-1;
   st.fireT-=dt;
@@ -504,6 +519,16 @@ function update(dt){
     bullets.push({x:st.x+Math.cos(ba)*20,y:st.y-6+Math.sin(ba)*20,vx:Math.cos(ba)*pt.spd,vy:Math.sin(ba)*pt.spd,
      pierce:pt.pierce,bounce:0,hit:new Set(),t:1.15,dmgMul:pt.mul*(1+(lv-1)*.65),col:pt.col});}
    burst(st.x+Math.cos(base)*26,st.y-6+Math.sin(base)*26,pt.col,3,110,.2);}});
+ // 伙伴分離推力：移動/招募/讀檔時不重疊彼此，也不疊主角
+ {const sts=activePartnerList().map(pt=>partnerState[pt.id]).filter(Boolean);
+  for(let i=0;i<sts.length;i++){const s=sts[i];
+   let dx=wdx(s.x,P.x),dy=wdy(s.y,P.y),d=Math.hypot(dx,dy);
+   if(d<84){if(d<.01){dx=0;dy=1;d=1;}s.x=P.x+dx/d*84;s.y=P.y+dy/d*84;wrapPos(s);}
+   for(let j=i+1;j<sts.length;j++){const o=sts[j];
+    dx=wdx(o.x,s.x);dy=wdy(o.y,s.y);d=Math.hypot(dx,dy);
+    if(d<70){if(d<.01){dx=Math.cos(i*2.4+1);dy=Math.sin(i*2.4+1);d=1;}
+     const push=(70-d)/2,ux=dx/d,uy=dy/d;
+     s.x-=ux*push;s.y-=uy*push;o.x+=ux*push;o.y+=uy*push;wrapPos(s);wrapPos(o);}}}}
  if(bullets.length>240)bullets.splice(0,bullets.length-240);
 
  // bullets
@@ -754,7 +779,8 @@ function draw(){
  // partners (distinct characters following)
  PARTNERS.forEach((pt,pi)=>{
   const lv=P.partners[pt.id]||0;if(!lv)return;
-  const st=partnerState[pt.id]||{x:P.x,y:P.y,face:P.face};
+  const sl=partnerSlotTarget(pt);
+  const st=partnerState[pt.id]||{x:sl.tx,y:sl.ty,face:P.face};
   ctx.save();ctx.globalCompositeOperation='lighter';
   const cg=ctx.createRadialGradient(RX(st.x),RY(st.y),4,RX(st.x),RY(st.y),42);
   cg.addColorStop(0,pt.col+'66');cg.addColorStop(1,pt.col+'00');
@@ -763,8 +789,9 @@ function draw(){
   ctx.ellipse(RX(st.x),RY(st.y)+30,20,7,0,0,6.29);ctx.fill();
   drawChar(pt.id,RX(st.x),RY(st.y)-4,58,st.face,0,Math.sin(time*7+pi*1.7)*3);
   ctx.font='900 11px sans-serif';ctx.textAlign='center';
-  ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeText(pt.nm+' Lv.'+lv,RX(st.x),RY(st.y)-38);
-  ctx.fillStyle='#fff';ctx.fillText(pt.nm+' Lv.'+lv,RX(st.x),RY(st.y)-38);});
+  const labelY=RY(st.y)-38-(sl.n>=3?(sl.slot%2)*15:0); // 名字標籤錯開高度不重疊
+  ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeText(pt.nm+' Lv.'+lv,RX(st.x),labelY);
+  ctx.fillStyle='#fff';ctx.fillText(pt.nm+' Lv.'+lv,RX(st.x),labelY);});
  // player aura + char
  ctx.save();ctx.translate(P.x,P.y);
  ctx.globalCompositeOperation='lighter';
