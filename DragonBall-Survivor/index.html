@@ -85,6 +85,10 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 .card.reward{border-color:#7CFC00}
 .achList{text-align:left;width:min(92vw,380px);max-height:58vh;overflow-y:auto;background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.5);border-radius:16px;padding:10px 14px;margin-top:12px;line-height:1.9;font-weight:800}
 .achList .off{color:#8fa3c4}
+#reviveScr{background:radial-gradient(ellipse at 50% 38%,rgba(0,90,40,.88),rgba(5,8,20,.92) 72%);z-index:25}
+#reviveScr .dragon{font-size:76px;line-height:1.1;filter:drop-shadow(0 0 18px rgba(124,252,0,.8));animation:revivePulse 1s ease-in-out infinite alternate}
+@keyframes revivePulse{from{transform:scale(1)}to{transform:scale(1.09)}}
+#reviveCount{font-size:44px;font-weight:900;color:#7CFC00;text-shadow:0 3px 0 #1b5e20,0 6px 14px #000;line-height:1.2}
 #bossWrap .bar{height:16px;border-color:rgba(255,215,0,.8)}
 
 /* fx32：開始/設定版面精簡，overlay 可捲（全域 touch-action:none 曾讓它捲不動） */
@@ -135,7 +139,7 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <canvas id="cv"></canvas>
 <div class="hud">
   <div class="bar"><div id="xpFill"></div></div>
-  <div class="row"><span id="lvTxt">Lv.1</span><span id="timeTxt">0:00</span><span id="killTxt">擊殺 0</span></div>
+  <div class="row"><span id="lvTxt">Lv.1</span><span id="timeTxt">0:00</span><span id="reviveTxt" title="復活次數">🫘復活×1</span><span id="killTxt">擊殺 0</span></div>
   <div class="bar" style="margin-top:6px"><div id="hpFill"></div></div>
   <div id="bossWrap"><div id="bossName" style="text-align:center;font-weight:900;color:#ff8a80;text-shadow:0 2px 4px #000">弗利札</div>
   <div class="bar"><div id="bossFill"></div></div></div>
@@ -167,6 +171,7 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <div class="overlay hidden" id="rewardScr" style="z-index:15"><h1 style="font-size:27px" id="rewardTitle">🏆 Boss 擊敗獎勵</h1><p id="rewardSub">選一個獎勵</p><div class="cards" id="rewardCards"></div></div>
 <div class="overlay hidden" id="achScr" style="z-index:30"><h1 style="font-size:27px">🏅 成就／每日挑戰</h1><p class="metaLine" id="achDailyTxt"></p><div class="achList" id="achList"></div><div class="setBox"><button class="setBtn2 primary" id="achCloseBtn" type="button">知道了，關閉</button></div></div>
 <div class="overlay hidden" id="overScr"><h1 id="overTitle">戰鬥結束</h1><p id="overTxt"></p><button class="big" id="retryBtn">再戰一場</button></div>
+<div class="overlay hidden" id="reviveScr"><div class="dragon">🐲</div><h1 style="color:#7CFC00">神龍復活！</h1><p>悟空倒下了…神龍與仙豆的力量還能救你一次<br>復活回 50% 血量＋3 秒無敵，並清除周圍彈幕</p><div id="reviveCount">10</div><button class="big alt" id="reviveBtn" type="button">🫘 復活（剩 1 次）</button><button class="fsBtn" id="reviveGiveUpBtn" type="button">放棄，結算成績</button></div>
 <div class="overlay hidden" id="pauseScr"><h1 style="font-size:26px">暫停</h1><p>💾 進度已自動存檔<br>關掉頁面也能回來繼續這場戰鬥</p><button class="big" id="resumeBtn">繼續</button><button class="fsBtn" id="fsBtn2" type="button">⛶ 全屏模式</button><p class="fsNote" id="fsNote2"></p></div>
 <div class="overlay hidden" id="settingsScr" style="z-index:20"><h1 style="font-size:28px">⚙️ 設定</h1>
 <div class="setBox">
@@ -201,7 +206,7 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <button class="setBtn2" id="fsCloseBtn" type="button">知道了，關閉</button>
 </div></div>
 <div class="overlay hidden" id="helpScr" style="z-index:30"><h1 style="font-size:27px">❓ 玩法說明</h1>
-<p>拖曳搖桿移動，移動中自動攻擊<br>收集龍珠升級，三選一招式／伙伴<br>小悟空約 10 級一階，Lv80 自在極意功<br>伙伴會成長並放獨特招式<br>擊敗 Boss 換星球，敵人隨之強化<br>每 3 分鐘敵人狂潮，撐過拿獎勵<br>兩把滿級武器可進化合成<br>連擊越高傷害加成越高<br>撿寶箱／仙豆／膠囊，集滿七龍珠召喚神龍<br>戰鬥自動存檔，關掉也能繼續</p>
+<p>拖曳搖桿移動，移動中自動攻擊<br>收集龍珠升級，三選一招式／伙伴<br>小悟空約 10 級一階，Lv80 自在極意功<br>伙伴會成長並放獨特招式<br>擊敗 Boss 換星球，敵人隨之強化<br>每 3 分鐘敵人狂潮，撐過拿獎勵<br>兩把滿級武器可進化合成<br>連擊越高傷害加成越高<br>撿寶箱／仙豆／膠囊，集滿七龍珠召喚神龍<br>戰鬥自動存檔，關掉也能繼續<br>每局可復活一次，死亡時神龍救你</p>
 <div class="setBox"><button class="setBtn2 primary" id="helpCloseBtn" type="button">知道了，關閉</button></div></div>
 <div class="overlay" id="rotate"><h1 style="font-size:24px">📱 請將手機轉為直式</h1></div>
 </div></div>
@@ -376,7 +381,7 @@ function RX(x){return P.x+wdx(x,P.x);} // 繪製用：取離悟空最近的環�
 function RY(y){return P.y+wdy(y,P.y);}
 const cam={x:0,y:0};
 let saveT=0,lastWave=1;
-const SAVE_KEY='dbSurvSaveV1',SAVE_VER=7;
+const SAVE_KEY='dbSurvSaveV1',SAVE_VER=8; // fx39 存檔記錄復活次數
 function clampCam(){} // 星球無邊界，鏡頭不夾制
 function snapCam(){cam.x=P.x-W/2;cam.y=P.y-H/2;}
 function updateCam(dt){const tx=P.x-W/2,ty=P.y-H/2;
@@ -419,6 +424,7 @@ function earlyRamp(){const x=Math.max(0,Math.min(1,time/300)),k=x*x*(3-2*x); // 
  const mix=(a,b)=>a+(b-a)*k;
  return {k,hp:mix(st.hp,1),dmg:mix(st.dmg,1),sp:mix(st.sp,1),interval:mix(st.interval,1),cap:mix(st.cap,1),elite:k};}
 let combo=0,comboT=0,maxCombo=0,comboPop=0,slowT=0,bossRewardT=0,pendingBossReward=null,pendingWish=false;
+let reviveLeft=1,reviveT=0; // fx39 每局復活一次（簡單/普通/地獄相同，不可補）
 let pickups=[],eventT=32,ballT=38,dragonBalls=0,fused={};
 function comboMul(){return combo>=200?1.35:combo>=100?1.25:combo>=50?1.15:combo>=30?1.08:combo>=10?1.04:1;}
 function comboTier(){return combo>=200?'35%':combo>=100?'25%':combo>=50?'15%':combo>=30?'8%':combo>=10?'4%':'';}
@@ -635,9 +641,9 @@ function reset(){time=0;kills=0;wave=1;spawnT=1.4;bossSpawned=false;boss=null;ne
  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
  kameLv:0,kameT:2,dragonLv:0,dragonT:2,warpLv:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]});
  enemies=[];bullets=[];ebullets=[];gems=[];parts=[];floats=[];beams=[];discs=[];spirals=[];dragons=[];
- rings=[];screenFlash=0;hurtFlash=0;levelFx=0;bossWarn=0;ultFx=null;cutIn=null;combo=0;comboT=0;maxCombo=0;comboPop=0;slowT=0;bossRewardT=0;pendingBossReward=null;pendingWish=false;pickups=[];eventT=32;ballT=38;dragonBalls=0;fused={};cutInCd={};cutInLast=-9;saveT=0;lastWave=1;snapCam();updateWeapBar();
+ rings=[];screenFlash=0;hurtFlash=0;levelFx=0;bossWarn=0;ultFx=null;cutIn=null;reviveLeft=1;reviveT=0;combo=0;comboT=0;maxCombo=0;comboPop=0;slowT=0;bossRewardT=0;pendingBossReward=null;pendingWish=false;pickups=[];eventT=32;ballT=38;dragonBalls=0;fused={};cutInCd={};cutInLast=-9;saveT=0;lastWave=1;snapCam();updateWeapBar();
  for(const k in skillLv)delete skillLv[k];
- document.getElementById('bossWrap').style.display='none';}
+ document.getElementById('bossWrap').style.display='none';document.getElementById('reviveScr').classList.add('hidden');updateReviveHud();}
 function spawnEnemy(type,opts){
  opts=opts||{};const t=ETYPES[type],pw=enemyPower(bossKills),er=earlyRamp(),isBossT=['frieza','cellboss','ape','buu','broly','jiren','beerus'].includes(type); // fx37 Boss接觸傷害緩增
  const hpMul=(1+(wave-1)*.48+time/165+Math.max(0,P.lv-20)*.03)*pw.hp*diff().hp*er.hp; // fx35 初期血量下修漸進；擊敗 Boss 後整體比例增強
@@ -778,7 +784,29 @@ function hurtPlayer(d,src){if(P.inv>0||state!=='play')return false;
  if(Math.random()<((STAGES[stageIdx].dodge||0)+(P.warpLv||0)*.07+(fused.fuse_kaiwarp?.15:0))){floats.push({x:P.x,y:P.y-52,txt:(stageIdx>=8?'自在閃避！':(P.warpLv>0?'瞬間移動！':'閃避！')),c:'#e8f2ff',t:.7,mt:.7});P.inv=.45;burst(P.x,P.y,'#e8f2ff',16,240,.45);ring(P.x,P.y,'#a5d6ff',72,5);for(const e of enemies){if(e!==boss&&wdist2(e.x,e.y,P.x,P.y)<110*110){const dx=wdx(e.x,P.x),dy=wdy(e.y,P.y),dd=Math.hypot(dx,dy)||1;e.kx+=dx/dd*260;e.ky+=dy/dd*260;}}return false;}if(src==='boss'||src==='bossSkill'){const capPct=(src==='boss'?Math.min(.32,.18+bossKills*.02+Math.max(0,time-300)/3600):Math.min(.26,.15+bossKills*.015+Math.max(0,time-300)/4800))*(difficulty==='hell'?1.2:difficulty==='easy'?.65:1);d=Math.min(d,P.maxhp*capPct);} // fx37 Boss單次傷害上限：中前期滿血不秒殺，後期仍有威脅
  P.hp-=d;P.inv=(src==='boss'||src==='bossSkill')?1.0:.55; // fx37 Boss受擊後1秒無敵，避免黏住連吃shake=Math.max(shake,9);sHurt();buzz(70);hurtFlash=.65;
  burst(P.x,P.y,'#ff5252',22,240,.6);ring(P.x,P.y,'#ff5252',80,5);
- if(P.hp<=0){P.hp=0;gameOver();}return true;}
+ if(P.hp<=0){P.hp=0;if(reviveLeft>0)offerRevive();else gameOver();}return true;}
+function updateReviveHud(){const el=document.getElementById('reviveTxt');if(el){el.textContent='🫘復活×'+reviveLeft;el.style.opacity=reviveLeft>0?'1':'.45';}}
+function offerRevive(){state='revive';reviveT=10;combo=0;comboT=0;joy=null;
+ document.getElementById('reviveCount').textContent='10';
+ document.getElementById('reviveBtn').textContent='🫘 復活（剩 '+reviveLeft+' 次）';
+ document.getElementById('reviveScr').classList.remove('hidden');
+ sBoom(2);buzz(200);burst(P.x,P.y,'#7CFC00',50,280,.8);ring(P.x,P.y,'#7CFC00',180,8);flashScreen(.35,'124,252,0');}
+function doRevive(){if(state!=='revive'||reviveLeft<=0)return;
+ reviveLeft--;reviveT=0;document.getElementById('reviveScr').classList.add('hidden');
+ P.hp=Math.round(P.maxhp*.5);P.inv=3;state='play';joy=null;
+ // 清除周圍彈幕（半徑 360），周圍敵人震退給脫離空間；Boss 不清除只推開
+ ebullets=ebullets.filter(b=>wdist2(b.x,b.y,P.x,P.y)>360*360);
+ for(const e of enemies){if(e.dead)continue;const d2=wdist2(e.x,e.y,P.x,P.y);
+  if(d2<320*320){const dx=wdx(e.x,P.x),dy=wdy(e.y,P.y),dd=Math.hypot(dx,dy)||1;
+   e.kx+=dx/dd*(e===boss?320:560);e.ky+=dy/dd*(e===boss?320:560);}}
+ floats.push({x:W/2,y:H*.32,txt:'🐲 神龍復活！',c:'#7CFC00',t:2.4,big:1,scr:1});
+ flashScreen(.5,'124,252,0');ring(P.x,P.y,'#7CFC00',240,10);ring(P.x,P.y,'#ffffff',150,6);
+ burst(P.x,P.y,'#7CFC00',70,340,1);burst(P.x,P.y,'#FFD700',40,260,.8);
+ shake=Math.max(shake,10);buzz(180);sTransform();
+ showCutIn('revive',STAGES[stageIdx].img,'神龍復活','仙豆之力','#7CFC00',4);
+ updateReviveHud();saveGame();}
+function giveUpRevive(){if(state!=='revive')return;reviveT=0;
+ document.getElementById('reviveScr').classList.add('hidden');gameOver();}
 function gameOver(){state='over';dailyProgress('survive',Math.floor(time),'set');saveMeta();clearSave();sBoom(3);buzz(250);burst(P.x,P.y,'#FFD700',60,260);
  const best=JSON.parse(localStorage.getItem('dbSurvBest')||'{"t":0,"k":0,"lv":0}');
  const isNew=time>best.t;
@@ -797,7 +825,7 @@ function saveGame(){
  try{
   const p={};for(const f of P_SAVE_FIELDS)p[f]=P[f];
   const data={ver:SAVE_VER,savedAt:Date.now(),time,kills,spawnT,bossSpawned,nextBossT,bossCount,bossKills,confuseT,nextSurgeT,surgeWarnT,surgeT,surgeSpawnT,surgeSpawned,surgeQuota,surgeCount,planetIdx,partners:Object.assign({},P.partners),partnerOrder:(P.partnerOrder||[]).slice(),
-   pendingLevel:state==='level',difficulty,combo,maxCombo,dragonBalls,fused:Object.assign({},fused),eventT,ballT,pickups:pickups.map(pk=>({kind:pk.kind,x:Math.round(pk.x),y:Math.round(pk.y),t:pk.t,stars:pk.stars||0})),p,skillLv:Object.assign({},skillLv),
+   pendingLevel:state==='level',difficulty,combo,maxCombo,dragonBalls,reviveLeft,fused:Object.assign({},fused),eventT,ballT,pickups:pickups.map(pk=>({kind:pk.kind,x:Math.round(pk.x),y:Math.round(pk.y),t:pk.t,stars:pk.stars||0})),p,skillLv:Object.assign({},skillLv),
    bossIdx:boss?enemies.indexOf(boss):-1,
    enemies:enemies.filter(e=>!e.dead).map(e=>({type:e.type,x:Math.round(e.x),y:Math.round(e.y),
     hp:e.hp,maxhp:e.maxhp,sp:e.sp,dmg:e.dmg,xp:e.xp,powerLv:e.powerLv||0,surge:!!e.surge,shootT:e.shootT,pat:e.pat||0,patT:e.patT||0,enraged:!!e.enraged,bossKind:e.bossKind||null,bossName:e.bossName||null,bossCol:e.bossCol||null})),
@@ -810,7 +838,7 @@ function saveGame(){
 }
 function readSave(){
  try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-  if(!d||(d.ver!==SAVE_VER&&d.ver!==1&&d.ver!==2&&d.ver!==3&&d.ver!==4&&d.ver!==5&&d.ver!==6)||!d.p||d.p.hp<=0||!(d.time>0))return null; // v1~v4 舊存檔可遷移
+  if(!d||(d.ver!==SAVE_VER&&d.ver!==1&&d.ver!==2&&d.ver!==3&&d.ver!==4&&d.ver!==5&&d.ver!==6&&d.ver!==7)||!d.p||d.p.hp<=0||!(d.time>0))return null; // v1~v4 舊存檔可遷移
   return d;}catch(e){return null;}
 }
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}refreshContinueUI();}
@@ -831,7 +859,7 @@ function continueGame(){unlockAudio(true);
  time=d.time;kills=d.kills;spawnT=d.spawnT||0;bossSpawned=!!d.bossSpawned;
  nextBossT=d.nextBossT||150;bossCount=d.bossCount||(bossSpawned?1:0);planetIdx=d.planetIdx||0;wave=1+Math.floor(time/45);lastWave=wave;
  bossKills=(d.bossKills!==undefined?d.bossKills:Math.max(planetIdx,bossCount-(bossSpawned?1:0))); // 舊存檔以換星球/Boss 計數推回擊敗次數
- difficulty=DIFFS[d.difficulty]?d.difficulty:'normal';combo=d.combo||0;comboT=combo>0?3:0;maxCombo=d.maxCombo||combo;dragonBalls=Math.min(6,d.dragonBalls||0);fused=Object.assign({},d.fused||{});eventT=d.eventT||32;ballT=d.ballT||38;pickups=(d.pickups||[]).map(pk=>({kind:pk.kind,x:pk.x,y:pk.y,t:pk.t||45,stars:pk.stars||0}));pendingWish=false;pendingBossReward=null;bossRewardT=0;slowT=0;refreshMetaUI();
+ difficulty=DIFFS[d.difficulty]?d.difficulty:'normal';reviveLeft=(d.reviveLeft!==undefined?Math.max(0,Math.min(1,d.reviveLeft|0)):1);reviveT=0;updateReviveHud();combo=d.combo||0;comboT=combo>0?3:0;maxCombo=d.maxCombo||combo;dragonBalls=Math.min(6,d.dragonBalls||0);fused=Object.assign({},d.fused||{});eventT=d.eventT||32;ballT=d.ballT||38;pickups=(d.pickups||[]).map(pk=>({kind:pk.kind,x:pk.x,y:pk.y,t:pk.t||45,stars:pk.stars||0}));pendingWish=false;pendingBossReward=null;bossRewardT=0;slowT=0;refreshMetaUI();
  confuseT=Math.min(2.2,d.confuseT||0);nextSurgeT=d.nextSurgeT||(time+Math.max(45,180-(time%180)));surgeWarnT=d.surgeWarnT||0;surgeT=d.surgeT||0;
  surgeSpawnT=d.surgeSpawnT||0;surgeSpawned=d.surgeSpawned||0;surgeQuota=d.surgeQuota||0;surgeCount=d.surgeCount||0;surgeWarn=surgeWarnT>0?surgeWarnT:0;
  for(const f of P_SAVE_FIELDS)if(d.p[f]!==undefined)P[f]=d.p[f];
@@ -879,6 +907,7 @@ function continueGame(){unlockAudio(true);
  document.getElementById('startScr').classList.add('hidden');
  document.getElementById('overScr').classList.add('hidden');
  document.getElementById('pauseScr').classList.add('hidden');
+ document.getElementById('reviveScr').classList.add('hidden');
  if(d.pendingLevel){showLevel();}
  else{state='play';
   floats.push({x:W/2,y:H*.32,txt:'💾 已讀取存檔，繼續戰鬥！',c:'#8fd3ff',t:1.8,big:1,scr:1});}
@@ -1019,10 +1048,15 @@ function startGame(){unlockAudio(true);
  clearSave();reset();state='play';refreshMetaUI();
  const openN=difficulty==='hell'?3:difficulty==='easy'?1:2;for(let i=0;i<openN;i++)spawnEnemy('soldier'); // fx35 開場熱身減少：簡單1/普通2/地獄3
  document.getElementById('startScr').classList.add('hidden');
- document.getElementById('overScr').classList.add('hidden');}
+ document.getElementById('overScr').classList.add('hidden');
+ document.getElementById('reviveScr').classList.add('hidden');updateReviveHud();}
 document.getElementById('startBtn').onclick=startGame;
 document.getElementById('retryBtn').onclick=startGame;
 document.getElementById('continueBtn').onclick=continueGame;
+document.getElementById('reviveBtn').addEventListener('pointerdown',e=>e.stopPropagation());
+document.getElementById('reviveBtn').onclick=e=>{e.stopPropagation();unlockAudio(true);doRevive();};
+document.getElementById('reviveGiveUpBtn').addEventListener('pointerdown',e=>e.stopPropagation());
+document.getElementById('reviveGiveUpBtn').onclick=e=>{e.stopPropagation();giveUpRevive();};
 function setDifficulty(v){if(!DIFFS[v])return;difficulty=v;
  try{localStorage.setItem('dbSurvDiff',difficulty);}catch(_){}
  refreshMetaUI();buzz(30);
@@ -1365,13 +1399,16 @@ function partnerBeam(st,tgt,wid,mul,cols,pc){const a=Math.atan2(wdy(tgt.y,st.y-6
  document.getElementById('hpFill').style.width=Math.max(0,P.hp/P.maxhp*100)+'%';
  document.getElementById('lvTxt').textContent='Lv.'+P.lv+' '+STAGES[stageIdx].nm;
  document.getElementById('timeTxt').textContent=fmt(time)+' '+planet().nm+'·'+wave+'波';
- document.getElementById('killTxt').textContent='擊殺'+kills+'·敵強'+bossKills+'·⭐'+dragonBalls+'/7'+(surgeT>0?'·🌊'+Math.ceil(surgeT):'');
+ updateReviveHud();document.getElementById('killTxt').textContent='擊殺'+kills+'·敵強'+bossKills+'·⭐'+dragonBalls+'/7'+(surgeT>0?'·🌊'+Math.ceil(surgeT):'');
  if(boss)document.getElementById('bossFill').style.width=Math.max(0,boss.hp/boss.maxhp*100)+'%';
 }
 
 // ===== fx update (runs in play/level/over so effects always play) =====
 function fxUpdate(dt){
  fxClock+=dt;
+ if(state==='revive'){reviveT-=dt;const rc=document.getElementById('reviveCount');
+  if(rc)rc.textContent=String(Math.max(0,Math.ceil(reviveT)));
+  if(reviveT<=0)giveUpRevive();}
  if(bossRewardT>0)bossRewardT-=dt;
  if(cutIn){cutIn.t+=dt;if(cutIn.t>=cutIn.dur)cutIn=null;}
  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.90;p.vy=p.vy*.90+260*dt;p.t-=dt;wrapPos(p);}
