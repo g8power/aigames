@@ -630,7 +630,7 @@ const SKILLS=[
  ...PARTNERS.map(pt=>({id:'pt_'+pt.id,ic:pt.ic,nm:'伙伴・'+pt.nm,ds:pt.ds+'（升級強化/外觀成長）',max:10,apply:()=>{if(!(P.partners[pt.id]>0)&&!P.partnerOrder.includes(pt.id))P.partnerOrder.push(pt.id);const ov=P.partners[pt.id]||0;P.partners[pt.id]=ov+1;const ns=partnerStage(pt,P.partners[pt.id]);if(ov>0&&partnerStageIdx(pt,P.partners[pt.id])>partnerStageIdx(pt,ov)){const st=partnerState[pt.id];floats.push({x:st?st.x:P.x,y:(st?st.y:P.y)-56,txt:'🔥 '+ns.nm+'！',c:pt.col,t:2,big:1});burst(st?st.x:P.x,st?st.y:P.y,pt.col,40,280,.8);ring(st?st.x:P.x,st?st.y:P.y,pt.col,110,6);buzz(120);}}})),
  {id:'ult',ic:'🌟',nm:'元氣彈',ds:'每 18 秒全屏大傷害（升級縮短冷卻）',max:5,apply:()=>{P.ultLv++;P.ultT=Math.min(P.ultT,3);}}];
 const skillLv={};
-function reset(){time=0;kills=0;wave=1;spawnT=1.4; // fx35 開場先給 1.4 秒喘息再開始補兵bossSpawned=false;boss=null;nextBossT=150;bossCount=0;bossKills=0;nextSurgeT=180;surgeWarnT=0;surgeT=0;surgeSpawnT=0;surgeSpawned=0;surgeQuota=0;surgeCount=0;surgeWarn=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;confuseT=0;partnerState={};
+function reset(){time=0;kills=0;wave=1;spawnT=1.4;bossSpawned=false;boss=null;nextBossT=150;bossCount=0;bossKills=0;nextSurgeT=180;surgeWarnT=0;surgeT=0;surgeSpawnT=0;surgeSpawned=0;surgeQuota=0;surgeCount=0;surgeWarn=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;confuseT=0;partnerState={}; // fx36 修復 fx35 註解誤吞重置串
  Object.assign(P,{x:WORLD_W/2,y:WORLD_H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:16,face:1,inv:0,fireT:0,
  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
  kameLv:0,kameT:2,dragonLv:0,dragonT:2,warpLv:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]});
@@ -870,6 +870,7 @@ function continueGame(){unlockAudio(true);
   document.getElementById('bossName').textContent=boss.bossName;
   document.getElementById('bossName').style.color=boss.bossCol;
   document.getElementById('bossFill').style.background=bt.bar;}
+ else if(bossSpawned){bossSpawned=false;nextBossT=Math.min(nextBossT||time,time+15);} // fx36 存檔旗標殘留但無 Boss：清除並儘快補出
  gems=(d.gems||[]).map(g=>({x:g.x,y:g.y,vx:0,vy:0}));
  ebullets=(d.ebullets||[]).map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,r:b.r,t:b.t,dmg:b.dmg||9,col:b.col||undefined,homing:b.homing||0}));
  bullets=[];parts=[];floats=[];beams=[];discs=[];spirals=[];dragons=[];rings=[];ultFx=null;
@@ -1094,6 +1095,7 @@ function update(dt){
    if(wave>=2&&r<.16*er.elite)type='cell';else if(wave>=3&&r<.34*er.elite)type='ginyu';else if(wave>=4&&r<.48*er.elite)type='recoome'; // fx35 精英初期少出
    spawnEnemy(type);}
   }
+ if(bossSpawned&&!boss)bossSpawned=false; // fx36 防呆：旗標殘留但 Boss 不存在時清除，避免永遠不出 Boss
  if(!bossSpawned&&time>=nextBossT&&!boss){if(surgeT>0||surgeWarnT>0)nextBossT=time+12;else spawnBoss();}
  // ult
  if(P.ultLv>0){P.ultT-=dt;if(P.ultT<=0&&!ultFx){P.ultT=fused.fuse_kameult?Math.max(6,12-P.ultLv*1.2):Math.max(9,19-P.ultLv*2);
