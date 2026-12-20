@@ -53,7 +53,7 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <div id="weapBar"></div>
 <div class="overlay" id="startScr">
   <h1>七龍珠Z<br>氣功特攻</h1>
-  <p>拖曳搖桿移動悟空走位<br>移動中也會持續自動攻擊<br>升級取得龜派氣功、氣圓斬等武裝<br>收集龍珠經驗升級三選一<br>從小悟空一路變身到自在極意功（約10級一階，Lv80自在）！<br>招募克林、比克、達爾等伙伴，伙伴也會外觀成長放獨特招式<br>迎戰弗利札、賽魯、普烏、布羅利等 Boss！<br>在大型星球上移動，繞一圈回到原點<br>擊敗 Boss 前往下一顆星球！</p>
+  <p>拖曳搖桿移動悟空走位<br>移動中也會持續自動攻擊<br>升級取得龜派氣功、龍拳等悟空武裝（氣圓斬/魔貫光殺砲是克林/比克伙伴獨特招）<br>收集龍珠經驗升級三選一<br>從小悟空一路變身到自在極意功（約10級一階，Lv80自在）！<br>招募克林、比克、達爾等伙伴，伙伴也會外觀成長放獨特招式<br>迎戰弗利札、賽魯、普烏、布羅利等 Boss！<br>在大型星球上移動，繞一圈回到原點<br>擊敗 Boss 前往下一顆星球！</p>
   <p id="bestTxt" style="color:#FFD700"></p>
   <p id="saveTxt" style="color:#8fd3ff"></p>
   <button class="big alt hidden" id="continueBtn">繼續上次戰鬥</button>
@@ -128,7 +128,7 @@ function RX(x){return P.x+wdx(x,P.x);} // 繪製用：取離悟空最近的環�
 function RY(y){return P.y+wdy(y,P.y);}
 const cam={x:0,y:0};
 let saveT=0,lastWave=1;
-const SAVE_KEY='dbSurvSaveV1',SAVE_VER=3;
+const SAVE_KEY='dbSurvSaveV1',SAVE_VER=4;
 function clampCam(){} // 星球無邊界，鏡頭不夾制
 function snapCam(){cam.x=P.x-W/2;cam.y=P.y-H/2;}
 function updateCam(dt){const tx=P.x-W/2,ty=P.y-H/2;
@@ -141,8 +141,8 @@ function inView(x,y,m){m=m||90;const rx=RX(x),ry=RY(y);
  return rx>cam.x-m&&rx<cam.x+W+m&&ry>cam.y-m&&ry<cam.y+H+m;}
 const P={x:WORLD_W/2,y:WORLD_H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,moving:false,inv:0,fireT:0,
   dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
-  kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]};
-let enemies=[],bullets=[],ebullets=[],gems=[],parts=[],floats=[],beams=[],discs=[],spirals=[];
+  kameLv:0,kameT:2,dragonLv:0,dragonT:2,warpLv:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]};
+let enemies=[],bullets=[],ebullets=[],gems=[],parts=[],floats=[],beams=[],discs=[],spirals=[],dragons=[];
 let rings=[],screenFlash=0,flashC='255,255,255',hurtFlash=0,levelFx=0,bossWarn=0,ultFx=null,fxClock=0,partnerState={};
 const keys={};let joy=null;
 const ETYPES={
@@ -223,8 +223,8 @@ const SKILLS=[
  {id:'crit',ic:'🎯',nm:'弱點看破',ds:'暴擊率 +9%（2.5倍傷）',max:9,apply:()=>P.crit+=.09},
  {id:'magnet',ic:'🧲',nm:'氣息感應',ds:'龍珠吸附範圍大幅提升',max:3,apply:()=>P.magnet+=90},
  {id:'kame',ic:'🌊',nm:'龜派氣功',ds:'定時射出穿透光束掃一排敵人（升級更粗更快）',max:5,apply:()=>{P.kameLv++;P.kameT=Math.min(P.kameT,1);}},
- {id:'disc',ic:'🪚',nm:'氣圓斬',ds:'迴旋飛盤穿透敵人再飛回（升級數量/傷害）',max:5,apply:()=>{P.discLv++;P.discT=Math.min(P.discT,1);}},
- {id:'makan',ic:'🌀',nm:'魔貫光殺砲',ds:'蓄力高速螺旋彈，高傷全穿透',max:5,apply:()=>{P.makanLv++;P.makanT=Math.min(P.makanT,1.5);}},
+ {id:'dragon',ic:'🐉',nm:'龍拳',ds:'悟空專屬：金色神龍拳衝出，貫穿一排並爆炸（升級傷害/範圍）',max:5,apply:()=>{P.dragonLv++;P.dragonT=Math.min(P.dragonT,1);}},
+ {id:'warp',ic:'💨',nm:'瞬間移動閃避',ds:'悟空專屬：受擊時瞬移閃避機率 +7%，閃避後短暫無敵並爆氣震退',max:5,apply:()=>P.warpLv++},
  {id:'kai',ic:'🔴',nm:'界王拳',ds:'紅色氣焰光環：身邊持續傷害並擊退敵人',max:5,apply:()=>P.kaiLv++},
  ...PARTNERS.map(pt=>({id:'pt_'+pt.id,ic:pt.ic,nm:'伙伴・'+pt.nm,ds:pt.ds+'（升級強化/外觀成長）',max:10,apply:()=>{if(!(P.partners[pt.id]>0)&&!P.partnerOrder.includes(pt.id))P.partnerOrder.push(pt.id);const ov=P.partners[pt.id]||0;P.partners[pt.id]=ov+1;const ns=partnerStage(pt,P.partners[pt.id]);if(ov>0&&partnerStageIdx(pt,P.partners[pt.id])>partnerStageIdx(pt,ov)){const st=partnerState[pt.id];floats.push({x:st?st.x:P.x,y:(st?st.y:P.y)-56,txt:'🔥 '+ns.nm+'！',c:pt.col,t:2,big:1});burst(st?st.x:P.x,st?st.y:P.y,pt.col,40,280,.8);ring(st?st.x:P.x,st?st.y:P.y,pt.col,110,6);buzz(120);}}})),
  {id:'ult',ic:'🌟',nm:'元氣彈',ds:'每 18 秒全屏大傷害（升級縮短冷卻）',max:5,apply:()=>{P.ultLv++;P.ultT=Math.min(P.ultT,3);}}];
@@ -232,8 +232,8 @@ const skillLv={};
 function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;nextBossT=150;bossCount=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;partnerState={};
  Object.assign(P,{x:WORLD_W/2,y:WORLD_H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,inv:0,fireT:0,
  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
- kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]});
- enemies=[];bullets=[];ebullets=[];gems=[];parts=[];floats=[];beams=[];discs=[];spirals=[];
+ kameLv:0,kameT:2,dragonLv:0,dragonT:2,warpLv:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]});
+ enemies=[];bullets=[];ebullets=[];gems=[];parts=[];floats=[];beams=[];discs=[];spirals=[];dragons=[];
  rings=[];screenFlash=0;hurtFlash=0;levelFx=0;bossWarn=0;ultFx=null;saveT=0;lastWave=1;snapCam();updateWeapBar();
  for(const k in skillLv)delete skillLv[k];
  document.getElementById('bossWrap').style.display='none';}
@@ -281,7 +281,7 @@ function damage(e,d,crit,kx,ky){e.hp-=d;e.flash=.1;e.pop=.14;
    floats.push({x:W/2,y:H*.35,txt:'擊敗'+(e.bossName||'Boss')+'！繼續生存！',c:'#7CFC00',t:2.6,big:1,scr:1});saveT=Math.min(saveT,.05);
    bossSpawned=false;nextBossT=time+90;sBoom();buzz(200);P.hp=Math.min(P.maxhp,P.hp+40);setTimeout(nextPlanet,900);}
  }}
-const WEAPONS=[['✨','multi'],['🌊','kame'],['🪚','disc'],['🌀','makan'],['🔴','kai'],['🌟','ult'],...PARTNERS.map(pt=>[pt.ic,'pt_'+pt.id])];
+const WEAPONS=[['✨','multi'],['🌊','kame'],['🐉','dragon'],['💨','warp'],['🔴','kai'],['🌟','ult'],...PARTNERS.map(pt=>[pt.ic,'pt_'+pt.id])];
 function updateWeapBar(){const bar=document.getElementById('weapBar');if(!bar)return;
  bar.innerHTML=WEAPONS.filter(w=>w[1]==='multi'||(skillLv[w[1]]||0)>0)
   .map(w=>`<span class="weap">${w[0]}<small>${w[1]==='multi'?P.shots:(skillLv[w[1]]||0)}</small></span>`).join('');}
@@ -302,7 +302,7 @@ function showLevel(){state='level';sLvl();buzz(60);
   box.appendChild(d);});
  document.getElementById('levelScr').classList.remove('hidden');saveGame();}
 function hurtPlayer(d){if(P.inv>0||state!=='play')return;
- if(Math.random()<(STAGES[stageIdx].dodge||0)){floats.push({x:P.x,y:P.y-52,txt:(stageIdx>=8?'自在閃避！':'閃避！'),c:'#e8f2ff',t:.7,mt:.7});P.inv=.35;burst(P.x,P.y,'#e8f2ff',12,200,.4);return;}P.hp-=d;P.inv=.55;shake=Math.max(shake,9);sHurt();buzz(70);hurtFlash=.65;
+ if(Math.random()<((STAGES[stageIdx].dodge||0)+(P.warpLv||0)*.07)){floats.push({x:P.x,y:P.y-52,txt:(stageIdx>=8?'自在閃避！':(P.warpLv>0?'瞬間移動！':'閃避！')),c:'#e8f2ff',t:.7,mt:.7});P.inv=.45;burst(P.x,P.y,'#e8f2ff',16,240,.45);ring(P.x,P.y,'#a5d6ff',72,5);for(const e of enemies){if(e!==boss&&wdist2(e.x,e.y,P.x,P.y)<110*110){const dx=wdx(e.x,P.x),dy=wdy(e.y,P.y),dd=Math.hypot(dx,dy)||1;e.kx+=dx/dd*260;e.ky+=dy/dd*260;}}return;}P.hp-=d;P.inv=.55;shake=Math.max(shake,9);sHurt();buzz(70);hurtFlash=.65;
  burst(P.x,P.y,'#ff5252',22,240,.6);ring(P.x,P.y,'#ff5252',80,5);
  if(P.hp<=0){P.hp=0;gameOver();}}
 function gameOver(){state='over';clearSave();sBoom();buzz(250);burst(P.x,P.y,'#FFD700',60,260);
@@ -316,7 +316,7 @@ function gameOver(){state='over';clearSave();sBoom();buzz(250);burst(P.x,P.y,'#F
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 
 // ===== 永久存檔：戰鬥中自動存 localStorage，關掉頁面可繼續 =====
-const P_SAVE_FIELDS=['x','y','hp','maxhp','speed','lv','xp','xpNext','face','dmg','rate','shots','pierce','bounce','crit','regen','magnet','ultT','ultLv','kameLv','kameT','discLv','discT','makanLv','makanT','kaiLv'];
+const P_SAVE_FIELDS=['x','y','hp','maxhp','speed','lv','xp','xpNext','face','dmg','rate','shots','pierce','bounce','crit','regen','magnet','ultT','ultLv','kameLv','kameT','dragonLv','dragonT','warpLv','kaiLv'];
 function saveGame(){
  if(state!=='play'&&state!=='level'&&state!=='pause')return;
  if(P.hp<=0||time<=0)return;
@@ -336,7 +336,7 @@ function saveGame(){
 }
 function readSave(){
  try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-  if(!d||(d.ver!==SAVE_VER&&d.ver!==1&&d.ver!==2)||!d.p||d.p.hp<=0||!(d.time>0))return null; // v1/v2 舊存檔可遷移
+  if(!d||(d.ver!==SAVE_VER&&d.ver!==1&&d.ver!==2&&d.ver!==3)||!d.p||d.p.hp<=0||!(d.time>0))return null; // v1/v2/v3 舊存檔可遷移
   return d;}catch(e){return null;}
 }
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}refreshContinueUI();}
@@ -369,6 +369,11 @@ function continueGame(){
  P.inv=1.2; // 回來先給短暫無敵，避免被圍毆秒殺
  for(const k in skillLv)delete skillLv[k];
  Object.assign(skillLv,d.skillLv||{});
+ // v4 遷移：悟空舊氣圓斬/魔貫光殺砲等級等值轉龍拳/瞬間移動閃避（獨特招留給克林/比克伙伴）
+ {const oldDisc=Math.max(d.p.discLv||0,skillLv.disc||0),oldMakan=Math.max(d.p.makanLv||0,skillLv.makan||0);
+  if(oldDisc>0){P.dragonLv=Math.min(5,Math.max(P.dragonLv||0,oldDisc));skillLv.dragon=P.dragonLv;P.dragonT=Math.min(P.dragonT||2,1);}
+  if(oldMakan>0){P.warpLv=Math.min(5,Math.max(P.warpLv||0,oldMakan));skillLv.warp=P.warpLv;}
+  delete skillLv.disc;delete skillLv.makan;delete P.discLv;delete P.discT;delete P.makanLv;delete P.makanT;delete P.makanCharge;}
  // v1 遷移：殘像分身等級轉成伙伴克林
  P.partners=Object.assign({},d.partners||{});
  if(d.ver===1&&(skillLv.clone||0)>0){P.partners.krillin=Math.max(P.partners.krillin||0,skillLv.clone);skillLv.pt_krillin=P.partners.krillin;delete skillLv.clone;}
@@ -390,7 +395,7 @@ function continueGame(){
   document.getElementById('bossFill').style.background=bt.bar;}
  gems=(d.gems||[]).map(g=>({x:g.x,y:g.y,vx:0,vy:0}));
  ebullets=(d.ebullets||[]).map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,r:b.r,t:b.t}));
- bullets=[];parts=[];floats=[];beams=[];discs=[];spirals=[];rings=[];ultFx=null;
+ bullets=[];parts=[];floats=[];beams=[];discs=[];spirals=[];dragons=[];rings=[];ultFx=null;
  snapCam();updateWeapBar();
  document.getElementById('startScr').classList.add('hidden');
  document.getElementById('overScr').classList.add('hidden');
@@ -483,12 +488,6 @@ function update(dt){
    burst(P.x+ux*40,P.y-10+uy*40,'#bdf3ff',26,320,.5);ring(P.x,P.y-10,'#37e0ff',90,6);
    flashScreen(.18,'120,220,255');
    beep(180,.35,'sawtooth',.07,700);shake=Math.max(shake,9);buzz(40);}}
- if(P.discLv>0){P.discT-=dt;
-  if(P.discT<=0&&tgt){P.discT=Math.max(1.6,3.4-P.discLv*.35);
-   const n=1+Math.floor(P.discLv/2),base=Math.atan2(wdy(tgt.y,P.y),wdx(tgt.x,P.x));
-   for(let i=0;i<n;i++){const a=base+(i-(n-1)/2)*.35;
-    discs.push({x:P.x,y:P.y-10,vx:Math.cos(a)*450,vy:Math.sin(a)*450,t:0,back:false,hit:new Set(),spin:0,dmgMul:1.7+P.discLv*.55,col:'#ffd54f'});}
-   beep(1200,.15,'square',.035,600);}}
  for(const d of discs){d.t+=dt;d.spin+=dt*22;(d.trail=d.trail||[]).push({x:d.x,y:d.y});if(d.trail.length>10)d.trail.shift();
   if(!d.back&&d.t>.55){d.back=true;d.hit.clear();}
   if(d.back){const home=(d.homeId&&partnerState[d.homeId])||P,hy=home===P?P.y-10:home.y-6;
@@ -502,14 +501,22 @@ function update(dt){
    if(wdist2(e.x,e.y,d.x,d.y)<(e.r+20)**2){d.hit.add(e);
     damage(e,dmgNow()*(d.dmgMul||1.7),Math.random()<P.crit,d.vx*.45,d.vy*.45);burst(d.x,d.y,d.col||'#ffe082',14,260,.45);}}}
  discs=discs.filter(d=>!d.done&&d.t<3);
- if(P.makanLv>0){P.makanT-=dt;
-  if(P.makanCharge>0){P.makanCharge-=dt;
-   if(P.makanCharge<=0&&tgt){const a=Math.atan2(wdy(tgt.y,P.y),wdx(tgt.x,P.x));
-    spirals.push({x:P.x+P.face*22,y:P.y-16,vx:Math.cos(a)*980,vy:Math.sin(a)*980,
-     dmg:dmgNow()*(6+P.makanLv*2.2),hit:new Set(),t:.9,spin:0});
-    beep(300,.25,'sawtooth',.06,1400);buzz(35);burst(P.x+P.face*22,P.y-16,'#ce93d8',18,240,.45);shake=Math.max(shake,4);}}
-  else if(P.makanT<=0&&tgt){P.makanT=Math.max(2,4.2-P.makanLv*.45);P.makanCharge=.35;
-   beep(500,.3,'sine',.05,900);}}
+ if(P.dragonLv>0){P.dragonT-=dt;
+  if(P.dragonT<=0&&tgt){P.dragonT=Math.max(2.2,4.6-P.dragonLv*.5);
+   const a=Math.atan2(wdy(tgt.y,P.y),wdx(tgt.x,P.x));
+   dragons.push({x:P.x,y:P.y-12,vx:Math.cos(a)*640,vy:Math.sin(a)*640,a,t:.75,hit:new Set(),
+    dmg:dmgNow()*(4.5+P.dragonLv*1.8),rad:34+P.dragonLv*6});
+   floats.push({x:P.x,y:P.y-58,txt:'龍拳！',c:'#FFD700',t:.85,mt:.85});
+   beep(160,.4,'sawtooth',.08,520);buzz(45);shake=Math.max(shake,6);
+   burst(P.x,P.y-12,'#FFD700',26,300,.55);ring(P.x,P.y-12,'#FFD700',86,6);}}
+ for(const dr of dragons){(dr.trail=dr.trail||[]).push({x:dr.x,y:dr.y});if(dr.trail.length>12)dr.trail.shift();
+  dr.x+=dr.vx*dt;dr.y+=dr.vy*dt;wrapPos(dr);dr.t-=dt;
+  burst(dr.x,dr.y,'#FFD700',2,120,.35);
+  for(const e of enemies){if(e.dead||dr.hit.has(e))continue;
+   if(wdist2(e.x,e.y,dr.x,dr.y)<(e.r+dr.rad)**2){dr.hit.add(e);
+    damage(e,dr.dmg,Math.random()<P.crit,dr.vx*.55,dr.vy*.55);
+    burst(e.x,e.y,'#FFD700',22,340,.6);ring(e.x,e.y,'#FFD700',70,6);}}}
+ dragons=dragons.filter(dr=>dr.t>0);
  for(const sp of spirals){(sp.trail=sp.trail||[]).push({x:sp.x,y:sp.y});if(sp.trail.length>12)sp.trail.shift();sp.x+=sp.vx*dt;sp.y+=sp.vy*dt;wrapPos(sp);sp.t-=dt;sp.spin+=dt*30;
   for(const e of enemies){if(e.dead||sp.hit.has(e))continue;
    if(wdist2(e.x,e.y,sp.x,sp.y)<(e.r+13)**2){sp.hit.add(e);
@@ -705,8 +712,6 @@ function fxUpdate(dt){
  if(P.kaiLv>0&&state==='play'){const rad=76+P.kaiLv*15;
   for(let i=0;i<2;i++){const a=Math.random()*6.28;
    parts.push({x:P.x+Math.cos(a)*rad*.92,y:P.y+Math.sin(a)*rad*.92,vx:(Math.random()-.5)*30,vy:-150-Math.random()*120,t:.55,mt:.55,c:Math.random()<.5?'#ff1744':'#ff5252',r:3.5,spark:0});}}
- if(P.makanCharge>0){const a=Math.random()*6.28,d=44;
-  parts.push({x:P.x+P.face*22+Math.cos(a)*d,y:P.y-16+Math.sin(a)*d,vx:-Math.cos(a)*300,vy:-Math.sin(a)*300,t:.16,mt:.16,c:'#e1bee7',r:3,spark:1});}
  if(state==='play'&&Math.random()<.5)
   parts.push({x:P.x+(Math.random()-.5)*40,y:P.y+30,vx:(Math.random()-.5)*24,vy:-170-Math.random()*130,t:.5,mt:.5,c:'#ffe082',r:2.8,spark:0});
  transformFx=Math.max(0,transformFx-dt);
@@ -938,14 +943,16 @@ function draw(){
    ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=3;ctx.lineCap='round';
    ctx.beginPath();ctx.arc(0,0,24,a,a+.8);ctx.stroke();}
   ctx.restore();}
- // makankosappo charge orb
- if(P.makanCharge>0){const cr=10+(0.35-P.makanCharge)*64;
-  ctx.save();ctx.translate(P.x+P.face*22,P.y-16);
-  const og=ctx.createRadialGradient(0,0,2,0,0,cr);
-  og.addColorStop(0,'#fff');og.addColorStop(.45,'rgba(225,190,231,.95)');og.addColorStop(1,'rgba(156,39,176,0)');
-  ctx.fillStyle=og;ctx.beginPath();ctx.arc(0,0,cr,0,6.29);ctx.fill();
-  ctx.strokeStyle='rgba(243,229,245,.95)';ctx.lineWidth=3;
-  for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,cr*.62,fxClock*9+i*2.1,fxClock*9+i*2.1+3.6);ctx.stroke();}
+ // dragon fist (Goku)
+ for(const dr of dragons){
+  if(dr.trail)dr.trail.forEach((tp,i)=>{if(Math.abs(RX(tp.x)-RX(dr.x))>180||Math.abs(RY(tp.y)-RY(dr.y))>180)return;ctx.globalAlpha=(i+1)/dr.trail.length*.4;
+   ctx.fillStyle='#FFD700';ctx.beginPath();ctx.arc(RX(tp.x),RY(tp.y),10+i*1.4,0,6.29);ctx.fill();});
+  ctx.globalAlpha=1;ctx.save();ctx.translate(RX(dr.x),RY(dr.y));ctx.rotate(dr.a);
+  const dg2=ctx.createRadialGradient(10,0,2,10,0,dr.rad+22);
+  dg2.addColorStop(0,'rgba(255,255,255,.98)');dg2.addColorStop(.35,'rgba(255,215,0,.92)');dg2.addColorStop(.7,'rgba(255,140,0,.55)');dg2.addColorStop(1,'rgba(255,110,0,0)');
+  ctx.fillStyle=dg2;ctx.beginPath();ctx.arc(10,0,dr.rad+22,0,6.29);ctx.fill();
+  ctx.fillStyle='#fff8e1';ctx.font='900 '+(dr.rad+18)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.shadowColor='#FFD700';ctx.shadowBlur=18;ctx.fillText('🐉',8,2);ctx.shadowBlur=0;
   ctx.restore();}
  // makankosappo spirals
  for(const sp of spirals){
