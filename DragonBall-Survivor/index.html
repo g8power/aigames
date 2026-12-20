@@ -53,7 +53,7 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <div id="weapBar"></div>
 <div class="overlay" id="startScr">
   <h1>七龍珠Z<br>氣功特攻</h1>
-  <p>拖曳搖桿移動悟空走位<br>移動中也會持續自動攻擊<br>升級取得龜派氣功、龍拳等悟空武裝（氣圓斬/魔貫光殺砲是克林/比克伙伴獨特招）<br>收集龍珠經驗升級三選一<br>從小悟空一路變身到自在極意功（約10級一階，Lv80自在）！<br>招募克林、比克、達爾等伙伴，伙伴也會外觀成長放獨特招式<br>迎戰弗利札、賽魯、普烏、布羅利等 Boss！<br>在大型星球上移動，繞一圈回到原點<br>擊敗 Boss 前往下一顆星球！</p>
+  <p>拖曳搖桿移動悟空走位<br>移動中也會持續自動攻擊<br>升級取得龜派氣功、龍拳等悟空武裝（氣圓斬/魔貫光殺砲是克林/比克伙伴獨特招）<br>收集龍珠經驗升級三選一<br>從小悟空一路變身到自在極意功（約10級一階，Lv80自在）！<br>招募克林、比克、達爾等伙伴，伙伴也會外觀成長放獨特招式<br>迎戰弗利札、賽魯、普烏、布羅利等 Boss！<br>在大型星球上移動，繞一圈回到原點<br>擊敗 Boss 前往下一顆星球，敵人也會整體強化！<br>每 3 分鐘有敵人狂潮，撐過拿雙倍經驗與獎勵！</p>
   <p id="bestTxt" style="color:#FFD700"></p>
   <p id="saveTxt" style="color:#8fd3ff"></p>
   <button class="big alt hidden" id="continueBtn">繼續上次戰鬥</button>
@@ -102,7 +102,8 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
 document.getElementById('muteBtn').textContent=muted?'🔇':'🔊';
 document.getElementById('muteBtn').onclick=e=>{e.stopPropagation();muted=!muted;localStorage.setItem('dbSurvMute',muted?'1':'0');e.target.textContent=muted?'🔇':'🔊';};
 // ===== state =====
-let state='menu',time=0,kills=0,shake=0,spawnT=0,wave=1,bossSpawned=false,boss=null,nextBossT=150,bossCount=0,stageIdx=0,transformFx=0,planetIdx=0,planetFx=0;
+let state='menu',time=0,kills=0,shake=0,spawnT=0,wave=1,bossSpawned=false,boss=null,nextBossT=150,bossCount=0,bossKills=0,stageIdx=0,transformFx=0,planetIdx=0,planetFx=0;
+let nextSurgeT=180,surgeWarnT=0,surgeT=0,surgeSpawnT=0,surgeSpawned=0,surgeQuota=0,surgeCount=0,surgeWarn=0; // 敵人狂潮：每 3 分鐘一次，先警告再湧入
 const WORLD_W=2800,WORLD_H=2800; // 大型星球：夠大看不出彎曲，往任一方向走繞一圈回原點（無邊界 wrap）
 // ===== 星球風格：擊敗 Boss 過關換星球 =====
 const PLANETS=[
@@ -113,6 +114,11 @@ const PLANETS=[
  {nm:'破壞神星球',bg:['#9a7fd0','#6a4fae','#3d2a6b'],grid:'rgba(240,230,255,.09)',decor:'#4a2d8a',rock:'rgba(90,70,140,.9)',kind:'crystal'},
  {nm:'亞德拉特星',bg:['#f0c8d8','#d88fb0','#9a5578'],grid:'rgba(255,245,250,.09)',decor:'#8a4468',rock:'rgba(150,100,125,.9)',kind:'flower'}];
 function planet(){return PLANETS[planetIdx%PLANETS.length];}
+// ===== 敵人強化：每擊敗一次 Boss，整體小幅比例成長（配合換星球與悟空 10 級一階）=====
+function enemyPower(lv){lv=Math.max(0,lv||0);return {hp:1+lv*.10,sp:1+Math.min(.35,lv*.025),dmg:1+Math.min(.60,lv*.06)};}
+function buffExistingEnemies(){const nw=enemyPower(bossKills);
+ for(const e of enemies){if(e.dead||e===boss)continue;const old=enemyPower(e.powerLv||0);
+  const hr=nw.hp/old.hp;e.hp*=hr;e.maxhp*=hr;e.sp*=nw.sp/old.sp;e.dmg*=nw.dmg/old.dmg;e.powerLv=bossKills;}}
 function nextPlanet(){
  planetIdx++;planetFx=2.6;flashScreen(.5,'180,220,255');shake=Math.max(shake,8);buzz(140);
  floats.push({x:W/2,y:H*.36,txt:'🚀 前往'+planet().nm+'！',c:'#aee7ff',t:2.8,big:1,scr:1});
@@ -128,7 +134,7 @@ function RX(x){return P.x+wdx(x,P.x);} // 繪製用：取離悟空最近的環�
 function RY(y){return P.y+wdy(y,P.y);}
 const cam={x:0,y:0};
 let saveT=0,lastWave=1;
-const SAVE_KEY='dbSurvSaveV1',SAVE_VER=4;
+const SAVE_KEY='dbSurvSaveV1',SAVE_VER=5;
 function clampCam(){} // 星球無邊界，鏡頭不夾制
 function snapCam(){cam.x=P.x-W/2;cam.y=P.y-H/2;}
 function updateCam(dt){const tx=P.x-W/2,ty=P.y-H/2;
@@ -229,7 +235,7 @@ const SKILLS=[
  ...PARTNERS.map(pt=>({id:'pt_'+pt.id,ic:pt.ic,nm:'伙伴・'+pt.nm,ds:pt.ds+'（升級強化/外觀成長）',max:10,apply:()=>{if(!(P.partners[pt.id]>0)&&!P.partnerOrder.includes(pt.id))P.partnerOrder.push(pt.id);const ov=P.partners[pt.id]||0;P.partners[pt.id]=ov+1;const ns=partnerStage(pt,P.partners[pt.id]);if(ov>0&&partnerStageIdx(pt,P.partners[pt.id])>partnerStageIdx(pt,ov)){const st=partnerState[pt.id];floats.push({x:st?st.x:P.x,y:(st?st.y:P.y)-56,txt:'🔥 '+ns.nm+'！',c:pt.col,t:2,big:1});burst(st?st.x:P.x,st?st.y:P.y,pt.col,40,280,.8);ring(st?st.x:P.x,st?st.y:P.y,pt.col,110,6);buzz(120);}}})),
  {id:'ult',ic:'🌟',nm:'元氣彈',ds:'每 18 秒全屏大傷害（升級縮短冷卻）',max:5,apply:()=>{P.ultLv++;P.ultT=Math.min(P.ultT,3);}}];
 const skillLv={};
-function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;nextBossT=150;bossCount=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;partnerState={};
+function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;nextBossT=150;bossCount=0;bossKills=0;nextSurgeT=180;surgeWarnT=0;surgeT=0;surgeSpawnT=0;surgeSpawned=0;surgeQuota=0;surgeCount=0;surgeWarn=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;partnerState={};
  Object.assign(P,{x:WORLD_W/2,y:WORLD_H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,inv:0,fireT:0,
  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
  kameLv:0,kameT:2,dragonLv:0,dragonT:2,warpLv:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]});
@@ -237,19 +243,39 @@ function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;next
  rings=[];screenFlash=0;hurtFlash=0;levelFx=0;bossWarn=0;ultFx=null;saveT=0;lastWave=1;snapCam();updateWeapBar();
  for(const k in skillLv)delete skillLv[k];
  document.getElementById('bossWrap').style.display='none';}
-function spawnEnemy(type){
- const t=ETYPES[type];
- const hpMul=1+(wave-1)*.28+time/300+Math.max(0,P.lv-25)*.014; // 前期最早版節奏，後期隨悟空等級加壓
- // 從畫面邊緣外一小段出生，馬上進場（舊版出生太遠，走進來要好幾秒造成空場）
- const side=Math.floor(Math.random()*4),m=90; // 從鏡頭邊緣外出生，馬上進場追蹤
+function spawnEnemy(type,opts){
+ opts=opts||{};const t=ETYPES[type],pw=enemyPower(bossKills);
+ const hpMul=(1+(wave-1)*.28+time/300+Math.max(0,P.lv-25)*.014)*pw.hp; // 前期不變；擊敗 Boss 後整體比例增強
  let sx,sy;
- if(side===0){sx=cam.x+Math.random()*W;sy=cam.y-m;}else if(side===1){sx=cam.x+W+m;sy=cam.y+Math.random()*H;}
- else if(side===2){sx=cam.x+Math.random()*W;sy=cam.y+H+m;}else{sx=cam.x-m;sy=cam.y+Math.random()*H;}
+ if(opts.surge){ // 狂潮從四周環形湧入，留兩個缺口給走位
+  const gap=Math.random()*6.283;let a=opts.angle!==undefined?opts.angle:Math.random()*6.283;
+  if(Math.abs(wrapDelta(a-gap,6.283))<.42)a+=.84;if(Math.abs(wrapDelta(a-gap-3.142,6.283))<.42)a+=.84;
+  const dist=opts.dist||(430+Math.random()*150);sx=P.x+Math.cos(a)*dist;sy=P.y+Math.sin(a)*dist;
+ }else{ // 從畫面邊緣外一小段出生，馬上進場
+  const side=Math.floor(Math.random()*4),m=90;
+  if(side===0){sx=cam.x+Math.random()*W;sy=cam.y-m;}else if(side===1){sx=cam.x+W+m;sy=cam.y+Math.random()*H;}
+  else if(side===2){sx=cam.x+Math.random()*W;sy=cam.y+H+m;}else{sx=cam.x-m;sy=cam.y+Math.random()*H;}}
  sx=((sx%WORLD_W)+WORLD_W)%WORLD_W;sy=((sy%WORLD_H)+WORLD_H)%WORLD_H;
- const e={type,img:t.img,x:sx,y:sy,
-  hp:t.hp*hpMul,maxhp:t.hp*hpMul,sp:t.sp*(0.88+Math.random()*.22)*(1+wave*.01),r:t.r,dmg:t.dmg,xp:t.xp,
+ const e={type,img:t.img,x:sx,y:sy,powerLv:bossKills,surge:!!opts.surge,
+  hp:t.hp*hpMul,maxhp:t.hp*hpMul,sp:t.sp*(0.88+Math.random()*.22)*(1+wave*.01)*pw.sp,r:t.r,dmg:t.dmg*pw.dmg,xp:t.xp*(opts.surge?2:1),
   range:t.range,shootT:1.5+Math.random()*2,flash:0,wob:Math.random()*9,hitT:0,pat:0,patT:0,kx:0,ky:0,pop:0};
  enemies.push(e);return e;}
+function surgeType(){const r=Math.random();let type='soldier';
+ if(wave>=2&&r<.16)type='cell';else if(wave>=3&&r<.34)type='ginyu';else if(wave>=4&&r<.48)type='recoome';return type;}
+function startSurge(){surgeCount++;surgeT=35;surgeSpawned=0;
+ surgeQuota=Math.min(52,28+wave+bossKills*2);surgeSpawnT=0;
+ const first=Math.min(surgeQuota,14+Math.min(10,wave+bossKills));
+ for(let i=0;i<first;i++){spawnEnemy(surgeType(),{surge:true,angle:i/first*6.283+(Math.random()-.5)*.18});surgeSpawned++;}
+ floats.push({x:W/2,y:H*.32,txt:'🌊 敵人狂潮來襲！經驗雙倍！',c:'#ffb300',t:2.6,big:1,scr:1});
+ flashScreen(.3,'255,145,0');shake=Math.max(shake,9);buzz(160);sBoom();saveT=Math.min(saveT,.05);}
+function endSurge(cleared){const rewardXp=18+wave*2+bossKills*4,heal=Math.round(P.maxhp*.30);
+ P.hp=Math.min(P.maxhp,P.hp+heal);
+ for(let i=0;i<rewardXp;i++){const a=Math.random()*6.283,d=50+Math.random()*110;
+  gems.push(wrapPos({x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,vx:0,vy:0}));}
+ for(const e of enemies)e.surge=false;
+ floats.push({x:W/2,y:H*.32,txt:(cleared?'🏆 狂潮全滅！':'🏆 撐過狂潮！')+' 回血'+heal+' 經驗爆發！',c:'#7CFC00',t:3,big:1,scr:1});
+ ring(P.x,P.y,'#7CFC00',210,8);burst(P.x,P.y,'#7CFC00',56,320,.9);buzz(180);beep(523,.45,'sine',.07,523);
+ surgeT=0;surgeWarnT=0;surgeSpawned=0;surgeQuota=0;nextSurgeT=time+180;saveT=Math.min(saveT,.05);}
 function spawnBoss(){
  const bt=BOSS_TYPES[bossCount%BOSS_TYPES.length];bossCount++;
  boss=spawnEnemy(bt.type);boss.bossKind=bt.type;boss.bossName=bt.nm;boss.bossCol=bt.col;
@@ -278,7 +304,10 @@ function damage(e,d,crit,kx,ky){e.hp-=d;e.flash=.1;e.pop=.14;
   if(e.r>26)shake=Math.max(shake,6);
   for(let i=0;i<e.xp;i++)gems.push(wrapPos({x:e.x+(Math.random()-.5)*36,y:e.y+(Math.random()-.5)*36,vx:0,vy:0}));
   if(e===boss){boss=null;document.getElementById('bossWrap').style.display='none';
-   floats.push({x:W/2,y:H*.35,txt:'擊敗'+(e.bossName||'Boss')+'！繼續生存！',c:'#7CFC00',t:2.6,big:1,scr:1});saveT=Math.min(saveT,.05);
+   bossKills++;buffExistingEnemies();const pw=enemyPower(bossKills);
+   floats.push({x:W/2,y:H*.35,txt:'擊敗'+(e.bossName||'Boss')+'！繼續生存！',c:'#7CFC00',t:2.6,big:1,scr:1});
+   floats.push({x:W/2,y:H*.43,txt:'⚠ 敵人強化 Lv.'+bossKills+' 血量+'+Math.round((pw.hp-1)*100)+'% 速度+'+Math.round((pw.sp-1)*100)+'% 傷害+'+Math.round((pw.dmg-1)*100)+'%',c:'#ffb300',t:3,big:1,scr:1});
+   saveT=Math.min(saveT,.05);
    bossSpawned=false;nextBossT=time+90;sBoom();buzz(200);P.hp=Math.min(P.maxhp,P.hp+40);setTimeout(nextPlanet,900);}
  }}
 const WEAPONS=[['✨','multi'],['🌊','kame'],['🐉','dragon'],['💨','warp'],['🔴','kai'],['🌟','ult'],...PARTNERS.map(pt=>[pt.ic,'pt_'+pt.id])];
@@ -322,11 +351,11 @@ function saveGame(){
  if(P.hp<=0||time<=0)return;
  try{
   const p={};for(const f of P_SAVE_FIELDS)p[f]=P[f];
-  const data={ver:SAVE_VER,savedAt:Date.now(),time,kills,spawnT,bossSpawned,nextBossT,bossCount,planetIdx,partners:Object.assign({},P.partners),partnerOrder:(P.partnerOrder||[]).slice(),
+  const data={ver:SAVE_VER,savedAt:Date.now(),time,kills,spawnT,bossSpawned,nextBossT,bossCount,bossKills,nextSurgeT,surgeWarnT,surgeT,surgeSpawnT,surgeSpawned,surgeQuota,surgeCount,planetIdx,partners:Object.assign({},P.partners),partnerOrder:(P.partnerOrder||[]).slice(),
    pendingLevel:state==='level',p,skillLv:Object.assign({},skillLv),
    bossIdx:boss?enemies.indexOf(boss):-1,
    enemies:enemies.filter(e=>!e.dead).map(e=>({type:e.type,x:Math.round(e.x),y:Math.round(e.y),
-    hp:e.hp,maxhp:e.maxhp,sp:e.sp,shootT:e.shootT,pat:e.pat||0,patT:e.patT||0,bossKind:e.bossKind||null,bossName:e.bossName||null,bossCol:e.bossCol||null})),
+    hp:e.hp,maxhp:e.maxhp,sp:e.sp,dmg:e.dmg,xp:e.xp,powerLv:e.powerLv||0,surge:!!e.surge,shootT:e.shootT,pat:e.pat||0,patT:e.patT||0,bossKind:e.bossKind||null,bossName:e.bossName||null,bossCol:e.bossCol||null})),
    gems:gems.slice(-600).map(g=>({x:Math.round(g.x),y:Math.round(g.y)})),
    ebullets:ebullets.map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,r:b.r,t:b.t}))};
   // bossIdx 對應 filter 後陣列需重算
@@ -336,7 +365,7 @@ function saveGame(){
 }
 function readSave(){
  try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-  if(!d||(d.ver!==SAVE_VER&&d.ver!==1&&d.ver!==2&&d.ver!==3)||!d.p||d.p.hp<=0||!(d.time>0))return null; // v1/v2/v3 舊存檔可遷移
+  if(!d||(d.ver!==SAVE_VER&&d.ver!==1&&d.ver!==2&&d.ver!==3&&d.ver!==4)||!d.p||d.p.hp<=0||!(d.time>0))return null; // v1~v4 舊存檔可遷移
   return d;}catch(e){return null;}
 }
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}refreshContinueUI();}
@@ -356,6 +385,9 @@ function continueGame(){
  reset();
  time=d.time;kills=d.kills;spawnT=d.spawnT||0;bossSpawned=!!d.bossSpawned;
  nextBossT=d.nextBossT||150;bossCount=d.bossCount||(bossSpawned?1:0);planetIdx=d.planetIdx||0;wave=1+Math.floor(time/45);lastWave=wave;
+ bossKills=(d.bossKills!==undefined?d.bossKills:Math.max(planetIdx,bossCount-(bossSpawned?1:0))); // 舊存檔以換星球/Boss 計數推回擊敗次數
+ nextSurgeT=d.nextSurgeT||(time+Math.max(45,180-(time%180)));surgeWarnT=d.surgeWarnT||0;surgeT=d.surgeT||0;
+ surgeSpawnT=d.surgeSpawnT||0;surgeSpawned=d.surgeSpawned||0;surgeQuota=d.surgeQuota||0;surgeCount=d.surgeCount||0;surgeWarn=surgeWarnT>0?surgeWarnT:0;
  for(const f of P_SAVE_FIELDS)if(d.p[f]!==undefined)P[f]=d.p[f];
  if(d.ver<3){ // 舊曲線(24級自在)遷移新曲線(80級自在)：依舊變身階段比例換算等級，保留形態進度
   const OLD_T=[1,3,5,8,11,14,17,20,24],NEW_T=[1,10,20,30,40,50,60,70,80];
@@ -383,8 +415,8 @@ function continueGame(){
  PARTNERS.forEach(pt=>{if(P.partners[pt.id])skillLv['pt_'+pt.id]=P.partners[pt.id];});
  stageIdx=stageForLv(P.lv);partnerState={};
  enemies=(d.enemies||[]).map(se=>{const t=ETYPES[se.type]||ETYPES.soldier;
-  return {type:se.type,img:t.img,x:se.x,y:se.y,hp:se.hp,maxhp:se.maxhp,sp:se.sp,r:t.r,
-   dmg:t.dmg,xp:t.xp,range:t.range,shootT:se.shootT||2,flash:0,wob:Math.random()*9,
+  return {type:se.type,img:t.img,x:se.x,y:se.y,hp:se.hp,maxhp:se.maxhp,sp:se.sp,r:t.r,powerLv:se.powerLv!==undefined?se.powerLv:bossKills,surge:!!se.surge,
+   dmg:se.dmg!==undefined?se.dmg:t.dmg*enemyPower(bossKills).dmg,xp:se.xp!==undefined?se.xp:t.xp,range:t.range,shootT:se.shootT||2,flash:0,wob:Math.random()*9,
    hitT:0,pat:se.pat||0,patT:se.patT||0,kx:0,ky:0,pop:0,bossKind:se.bossKind||null,bossName:se.bossName||null,bossCol:se.bossCol||null};});
  boss=(d.bossIdx>=0&&enemies[d.bossIdx])?enemies[d.bossIdx]:null;
  if(boss){bossSpawned=true;document.getElementById('bossWrap').style.display='block';
@@ -447,17 +479,30 @@ function update(dt){
  updateCam(dt);
  P.inv=Math.max(0,P.inv-dt);
  if(P.regen)P.hp=Math.min(P.maxhp,P.hp+P.regen*dt);
+ // ===== 敵人狂潮：每 3 分鐘警告 5 秒後湧入，避開 Boss 戰 =====
+ if(surgeWarnT>0){surgeWarnT-=dt;surgeWarn=Math.max(0,surgeWarnT);
+  if(surgeWarnT<=0)startSurge();}
+ else if(surgeT>0){surgeT-=dt;surgeSpawnT-=dt;
+  if(surgeSpawned<surgeQuota&&surgeSpawnT<=0&&enemies.length<72){surgeSpawnT=.55;
+   const burstN=Math.min(3,surgeQuota-surgeSpawned);
+   for(let i=0;i<burstN;i++){spawnEnemy(surgeType(),{surge:true});surgeSpawned++;}}
+  const surgeAlive=enemies.some(e=>e.surge&&!e.dead);
+  if(surgeSpawned>=surgeQuota&&!surgeAlive)endSurge(true);
+  else if(surgeT<=0)endSurge(false);}
+ else if(time>=nextSurgeT-5){if(boss||bossSpawned)nextSurgeT=time+25; // Boss 戰中延後，不疊加爆難
+  else{surgeWarnT=5;surgeWarn=5;buzz(140);beep(220,.5,'sawtooth',.07,220);
+   floats.push({x:W/2,y:H*.32,txt:'⚠ 5 秒後敵人狂潮！',c:'#ffb300',t:2.4,big:1,scr:1});saveT=Math.min(saveT,.05);}}
  // spawn（開場溫和、隨波次逐步加壓：回到最早版節奏，無下限加速）
  spawnT-=dt;
  let interval=Math.max(.62,1.52-wave*.13); // 回到最早版 w1=1.39 w2=1.26 w3=1.13 w4=1.00 w5=.87
  let cap=Math.min(34,6+wave*3); // w1=9 w2=12 w3=15 w4=18 w5=21
   if(boss){interval*=1.8;cap=Math.max(6,cap-8);} // Boss 在場時放慢補兵，避免疊加爆量
- if(spawnT<=0&&enemies.length<cap){spawnT=interval; // 無下限加速補兵
+ if(surgeT<=0&&surgeWarnT<=0&&spawnT<=0&&enemies.length<cap){spawnT=interval; // 狂潮期間由狂潮補兵取代一般生成
   let type='soldier';const r=Math.random();
   if(wave>=2&&r<.14)type='cell';else if(wave>=3&&r<.30)type='ginyu';else if(wave>=4&&r<.42)type='recoome';
   spawnEnemy(type);
   } // 不雙倍生怪
- if(!bossSpawned&&time>=nextBossT&&!boss)spawnBoss();
+ if(!bossSpawned&&time>=nextBossT&&!boss){if(surgeT>0||surgeWarnT>0)nextBossT=time+12;else spawnBoss();}
  // ult
  if(P.ultLv>0){P.ultT-=dt;if(P.ultT<=0&&!ultFx){P.ultT=Math.max(9,19-P.ultLv*2);
    floats.push({x:W/2,y:H*.3,txt:'🌟 元氣彈！',c:'#7CFC00',t:1.4,big:1,scr:1});buzz(150);
@@ -666,12 +711,12 @@ function partnerBeam(st,tgt,wid,mul,cols,pc){const a=Math.atan2(wdy(tgt.y,st.y-6
   e.x+=mvx*e.sp*(e.spMul||1)*slowMul*dt;e.y+=mvy*e.sp*(e.spMul||1)*slowMul*dt;wrapPos(e);
   if(e.range&&e!==boss){e.shootT-=dt;
    if(e.shootT<=0&&d<430){e.shootT=2.9+Math.random()*1.3;
-    ebullets.push({x:e.x,y:e.y,vx:dx/d*205,vy:dy/d*205,r:8,t:3.5});beep(520,.08,'square',.02,-260);}}
+    ebullets.push({x:e.x,y:e.y,vx:dx/d*205,vy:dy/d*205,r:8,t:3.5,dmg:9*enemyPower(bossKills).dmg});beep(520,.08,'square',.02,-260);}}
   e.hitT-=dt;
   if(d<e.r+P.r-6&&e.hitT<=0){e.hitT=.8;hurtPlayer(e.dmg);}}
  enemies=enemies.filter(e=>!e.dead);
  for(const b of ebullets){b.x+=b.vx*dt;b.y+=b.vy*dt;wrapPos(b);b.t-=dt;
-  if(wdist2(b.x,b.y,P.x,P.y-6)<(b.r+P.r-8)**2){b.t=0;hurtPlayer(9);}}
+  if(wdist2(b.x,b.y,P.x,P.y-6)<(b.r+P.r-8)**2){b.t=0;hurtPlayer(b.dmg||9);}}
  ebullets=ebullets.filter(b=>b.t>0);
  // gems
  for(const g of gems){const dx=wdx(P.x,g.x),dy=wdy(P.y,g.y),d=Math.hypot(dx,dy)||1;
@@ -684,7 +729,7 @@ function partnerBeam(st,tgt,wid,mul,cols,pc){const a=Math.atan2(wdy(tgt.y,st.y-6
  document.getElementById('hpFill').style.width=Math.max(0,P.hp/P.maxhp*100)+'%';
  document.getElementById('lvTxt').textContent='Lv.'+P.lv+' '+STAGES[stageIdx].nm;
  document.getElementById('timeTxt').textContent=fmt(time)+' '+planet().nm+'·'+wave+'波';
- document.getElementById('killTxt').textContent='擊殺'+kills;
+ document.getElementById('killTxt').textContent='擊殺'+kills+'·敵強'+bossKills+(surgeT>0?'·🌊'+Math.ceil(surgeT):'');
  if(boss)document.getElementById('bossFill').style.width=Math.max(0,boss.hp/boss.maxhp*100)+'%';
 }
 
@@ -705,7 +750,7 @@ function fxUpdate(dt){
  beams=beams.filter(bm=>bm.t>0);
  screenFlash=Math.max(0,screenFlash-dt*1.6);
  hurtFlash=Math.max(0,hurtFlash-dt*1.4);
- bossWarn=Math.max(0,bossWarn-dt);
+ bossWarn=Math.max(0,bossWarn-dt);if(state!=='play')surgeWarn=Math.max(0,surgeWarn-dt);
  shake=Math.max(0,shake-46*dt);
  if(levelFx>0){levelFx-=dt;
   for(let i=0;i<3;i++)parts.push({x:P.x+(Math.random()-.5)*56,y:P.y+34,vx:(Math.random()-.5)*40,vy:-240-Math.random()*180,t:.7,mt:.7,c:'#FFD700',r:3.5,spark:0});}
@@ -1048,8 +1093,8 @@ function draw(){
   for(const ox of[-mw,0,mw])for(const oy of[-mh,0,mh])
    ctx.strokeRect(cmx+ox,cmy+oy,W/WORLD_W*mw,H/WORLD_H*mh);
   ctx.restore();
-  for(const e of enemies){ctx.fillStyle=e===boss?(e.bossCol||'#e040fb'):'#ff5252';
-   ctx.beginPath();ctx.arc(mx+e.x/WORLD_W*mw,my2+e.y/WORLD_H*mh,e===boss?4:2,0,6.29);ctx.fill();}
+  for(const e of enemies){ctx.fillStyle=e===boss?(e.bossCol||'#e040fb'):(e.surge?'#ffb300':'#ff5252');
+   ctx.beginPath();ctx.arc(mx+e.x/WORLD_W*mw,my2+e.y/WORLD_H*mh,e===boss?4:(e.surge?2.8+Math.sin(fxClock*8)*.7:2),0,6.29);ctx.fill();}
   ctx.fillStyle='#FFD700';ctx.strokeStyle='#000';ctx.lineWidth=1;
   ctx.beginPath();ctx.arc(mx+P.x/WORLD_W*mw,my2+P.y/WORLD_H*mh,3.6,0,6.29);ctx.fill();ctx.stroke();
   ctx.restore();}
@@ -1071,6 +1116,12 @@ function draw(){
   ctx.font='900 21px sans-serif';ctx.textAlign='center';
   ctx.fillStyle='#fff';ctx.fillText('⚠ WARNING ⚠',W/2,H*.16+35);
   ctx.restore();}
+ if(surgeWarn>0||surgeT>0){const warn=surgeWarn>0,alpha=warn?Math.min(1,surgeWarn):.82;
+  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=warn?'rgba(120,55,0,.58)':'rgba(90,35,0,.42)';ctx.fillRect(0,H*.16,W,54);
+  ctx.fillStyle='rgba(255,145,0,.92)';const off2=(fxClock*260)%56;
+  for(let x=-56+off2;x<W+56;x+=56){ctx.beginPath();ctx.moveTo(x,H*.16);ctx.lineTo(x+26,H*.16);ctx.lineTo(x+10,H*.16+54);ctx.lineTo(x-16,H*.16+54);ctx.fill();}
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,H*.16+13,W,28);ctx.font='900 20px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';
+  ctx.fillText(warn?'🌊 敵人狂潮即將來襲 🌊':'🌊 敵人狂潮 '+Math.ceil(surgeT)+' 秒 · 經驗雙倍 🌊',W/2,H*.16+35);ctx.restore();}
  // joystick
  if(joy){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;
   ctx.beginPath();ctx.arc(joy.ox,joy.oy,46,0,6.29);ctx.stroke();
