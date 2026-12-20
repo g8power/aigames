@@ -413,6 +413,11 @@ const DIFFS={
  hell:{nm:'地獄',ic:'💀',interval:.62,cap:14,hp:1.95,sp:1.16,dmg:1.8,xp:.95,reward:2.3}};
 let difficulty='normal';try{const _d=localStorage.getItem('dbSurvDiff');if(DIFFS[_d])difficulty=_d;}catch(_){}
 function diff(){return DIFFS[difficulty]||DIFFS.normal;}
+// fx35 初期緩衝：前 5 分鐘敵人數量/血量/傷害/速度漸進爬升，300 秒後完全回到原壓力度（不整體變簡單）
+function earlyRamp(){const x=Math.max(0,Math.min(1,time/300)),k=x*x*(3-2*x); // smoothstep：開場最緩、後段加速接回原曲線
+ const st=difficulty==='hell'?{hp:.70,dmg:.70,sp:.90,interval:1.45,cap:.65}:difficulty==='easy'?{hp:.45,dmg:.50,sp:.80,interval:2.10,cap:.40}:{hp:.50,dmg:.55,sp:.82,interval:1.90,cap:.45}; // 地獄緩衝較淺，仍有挑戰但不開場勸退
+ const mix=(a,b)=>a+(b-a)*k;
+ return {k,hp:mix(st.hp,1),dmg:mix(st.dmg,1),sp:mix(st.sp,1),interval:mix(st.interval,1),cap:mix(st.cap,1),elite:k};}
 let combo=0,comboT=0,maxCombo=0,comboPop=0,slowT=0,bossRewardT=0,pendingBossReward=null,pendingWish=false;
 let pickups=[],eventT=32,ballT=38,dragonBalls=0,fused={};
 function comboMul(){return combo>=200?1.35:combo>=100?1.25:combo>=50?1.15:combo>=30?1.08:combo>=10?1.04:1;}
@@ -625,7 +630,7 @@ const SKILLS=[
  ...PARTNERS.map(pt=>({id:'pt_'+pt.id,ic:pt.ic,nm:'伙伴・'+pt.nm,ds:pt.ds+'（升級強化/外觀成長）',max:10,apply:()=>{if(!(P.partners[pt.id]>0)&&!P.partnerOrder.includes(pt.id))P.partnerOrder.push(pt.id);const ov=P.partners[pt.id]||0;P.partners[pt.id]=ov+1;const ns=partnerStage(pt,P.partners[pt.id]);if(ov>0&&partnerStageIdx(pt,P.partners[pt.id])>partnerStageIdx(pt,ov)){const st=partnerState[pt.id];floats.push({x:st?st.x:P.x,y:(st?st.y:P.y)-56,txt:'🔥 '+ns.nm+'！',c:pt.col,t:2,big:1});burst(st?st.x:P.x,st?st.y:P.y,pt.col,40,280,.8);ring(st?st.x:P.x,st?st.y:P.y,pt.col,110,6);buzz(120);}}})),
  {id:'ult',ic:'🌟',nm:'元氣彈',ds:'每 18 秒全屏大傷害（升級縮短冷卻）',max:5,apply:()=>{P.ultLv++;P.ultT=Math.min(P.ultT,3);}}];
 const skillLv={};
-function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;nextBossT=150;bossCount=0;bossKills=0;nextSurgeT=180;surgeWarnT=0;surgeT=0;surgeSpawnT=0;surgeSpawned=0;surgeQuota=0;surgeCount=0;surgeWarn=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;confuseT=0;partnerState={};
+function reset(){time=0;kills=0;wave=1;spawnT=1.4; // fx35 開場先給 1.4 秒喘息再開始補兵bossSpawned=false;boss=null;nextBossT=150;bossCount=0;bossKills=0;nextSurgeT=180;surgeWarnT=0;surgeT=0;surgeSpawnT=0;surgeSpawned=0;surgeQuota=0;surgeCount=0;surgeWarn=0;stageIdx=0;transformFx=0;planetIdx=0;planetFx=0;confuseT=0;partnerState={};
  Object.assign(P,{x:WORLD_W/2,y:WORLD_H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:16,face:1,inv:0,fireT:0,
  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
  kameLv:0,kameT:2,dragonLv:0,dragonT:2,warpLv:0,kaiLv:0,kaiT:0,partners:{},partnerOrder:[]});
@@ -634,8 +639,8 @@ function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;next
  for(const k in skillLv)delete skillLv[k];
  document.getElementById('bossWrap').style.display='none';}
 function spawnEnemy(type,opts){
- opts=opts||{};const t=ETYPES[type],pw=enemyPower(bossKills);
- const hpMul=(1+(wave-1)*.48+time/165+Math.max(0,P.lv-20)*.03)*pw.hp*diff().hp; // 前期不變；擊敗 Boss 後整體比例增強
+ opts=opts||{};const t=ETYPES[type],pw=enemyPower(bossKills),er=earlyRamp();
+ const hpMul=(1+(wave-1)*.48+time/165+Math.max(0,P.lv-20)*.03)*pw.hp*diff().hp*er.hp; // fx35 初期血量下修漸進；擊敗 Boss 後整體比例增強
  let sx,sy;
  if(opts.surge){ // 狂潮從四周環形湧入，留兩個缺口給走位
   const gap=Math.random()*6.283;let a=opts.angle!==undefined?opts.angle:Math.random()*6.283;
@@ -647,14 +652,14 @@ function spawnEnemy(type,opts){
   else if(side===2){sx=cam.x+Math.random()*W;sy=cam.y+H+m;}else{sx=cam.x-m;sy=cam.y+Math.random()*H;}}
  sx=((sx%WORLD_W)+WORLD_W)%WORLD_W;sy=((sy%WORLD_H)+WORLD_H)%WORLD_H;
  const e={type,img:t.img,x:sx,y:sy,powerLv:bossKills,surge:!!opts.surge,
-  hp:t.hp*hpMul,maxhp:t.hp*hpMul,sp:t.sp*(0.88+Math.random()*.22)*(1+wave*.022)*pw.sp*diff().sp,r:t.r,dmg:t.dmg*(1+(wave-1)*.09+time/600)*pw.dmg*diff().dmg,xp:Math.max(1,Math.round(t.xp*(opts.surge?1.25:1)*diff().xp*(1+(wave-1)*.015))),
+  hp:t.hp*hpMul,maxhp:t.hp*hpMul,sp:t.sp*(0.88+Math.random()*.22)*(1+wave*.022)*pw.sp*diff().sp*er.sp,r:t.r,dmg:t.dmg*(1+(wave-1)*.09+time/600)*pw.dmg*diff().dmg*er.dmg,xp:Math.max(1,Math.round(t.xp*(opts.surge?1.25:1)*diff().xp*(1+(wave-1)*.015))),
   range:t.range,shootT:1.5+Math.random()*2,flash:0,wob:Math.random()*9,hitT:0,pat:0,patT:0,kx:0,ky:0,pop:0};
  enemies.push(e);return e;}
-function surgeType(){const r=Math.random();let type='soldier';
- if(wave>=2&&r<.16)type='cell';else if(wave>=3&&r<.34)type='ginyu';else if(wave>=4&&r<.48)type='recoome';return type;}
+function surgeType(){const r=Math.random(),e=earlyRamp().elite;let type='soldier'; // fx35 精英比例隨初期緩衝爬升，300 秒後回原比例
+ if(wave>=2&&r<.16*e)type='cell';else if(wave>=3&&r<.34*e)type='ginyu';else if(wave>=4&&r<.48*e)type='recoome';return type;}
 function startSurge(){surgeCount++;surgeT=35;surgeSpawned=0;
- surgeQuota=Math.min(76,38+wave*2+bossKills*3);surgeSpawnT=0;
- const first=Math.min(surgeQuota,18+Math.min(14,wave+bossKills));
+ const er=earlyRamp();surgeQuota=Math.round(Math.min(76,38+wave*2+bossKills*3)*(.55+.45*er.k));surgeSpawnT=0; // fx35 首次狂潮(3分鐘)配額下修
+ const first=Math.min(surgeQuota,Math.round((18+Math.min(14,wave+bossKills))*(.5+.5*er.k)));
  for(let i=0;i<first;i++){spawnEnemy(surgeType(),{surge:true,angle:i/first*6.283+(Math.random()-.5)*.18});surgeSpawned++;}
  floats.push({x:W/2,y:H*.32,txt:'🌊 敵人狂潮來襲！經驗 +25%！',c:'#ffb300',t:2.6,big:1,scr:1});
  flashScreen(.3,'255,145,0');shake=Math.max(shake,9);buzz(160);sBoom(2);saveT=Math.min(saveT,.05);}
@@ -1010,7 +1015,7 @@ addEventListener('beforeunload',saveGame);
 function startGame(){unlockAudio(true);
  if(readSave()&&state!=='over'&&!confirm('有未完的戰鬥存檔，開始新戰鬥會覆蓋存檔，確定嗎？'))return;
  clearSave();reset();state='play';refreshMetaUI();
- for(let i=0;i<3;i++)spawnEnemy('soldier'); // 開場先來 3 隻熱身（最早版節奏）
+ const openN=difficulty==='hell'?3:difficulty==='easy'?1:2;for(let i=0;i<openN;i++)spawnEnemy('soldier'); // fx35 開場熱身減少：簡單1/普通2/地獄3
  document.getElementById('startScr').classList.add('hidden');
  document.getElementById('overScr').classList.add('hidden');}
 document.getElementById('startBtn').onclick=startGame;
@@ -1067,8 +1072,8 @@ function update(dt){
  if(surgeWarnT>0){surgeWarnT-=dt;surgeWarn=Math.max(0,surgeWarnT);
   if(surgeWarnT<=0)startSurge();}
  else if(surgeT>0){surgeT-=dt;surgeSpawnT-=dt;
-  if(surgeSpawned<surgeQuota&&surgeSpawnT<=0&&enemies.length<92){surgeSpawnT=.45;
-   const burstN=Math.min(4,surgeQuota-surgeSpawned);
+  if(surgeSpawned<surgeQuota&&surgeSpawnT<=0&&enemies.length<92){const erk=earlyRamp().k;surgeSpawnT=.45*(1.55-.55*erk); // fx35 初期狂潮補兵放慢
+   const burstN=Math.min(erk<.5?2:erk<.85?3:4,surgeQuota-surgeSpawned);
    for(let i=0;i<burstN;i++){spawnEnemy(surgeType(),{surge:true});surgeSpawned++;}}
   const surgeAlive=enemies.some(e=>e.surge&&!e.dead);
   if(surgeSpawned>=surgeQuota&&!surgeAlive)endSurge(true);
@@ -1078,14 +1083,15 @@ function update(dt){
    floats.push({x:W/2,y:H*.32,txt:'⚠ 5 秒後敵人狂潮！',c:'#ffb300',t:2.4,big:1,scr:1});saveT=Math.min(saveT,.05);}}
  // spawn（開場溫和、隨波次逐步加壓：回到最早版節奏，無下限加速）
  spawnT-=dt;
- let interval=Math.max(.42,1.38-wave*.14)*diff().interval; // fx31 敵人加量：前期漸進、後期明顯加密
- let cap=Math.max(6,Math.min(52,8+wave*4)+diff().cap); // 普通 cap w1=14 w3=22 w5=30 w8=42（舊 9/15/21/30）
+ const er=earlyRamp();
+ let interval=Math.max(.42,1.38-wave*.14)*diff().interval*er.interval; // fx35 初期生成間隔放寬，300秒後回 fx31 加量節奏
+ let cap=Math.max(5,Math.round((Math.min(52,8+wave*4)+diff().cap)*er.cap)); // fx35 初期場上上限下修（普通開場14→6），300秒後回原 cap
   if(boss){interval*=1.55;cap=Math.max(8,cap-8);} // Boss 在場時放慢補兵，避免疊加爆量
  if(surgeT<=0&&surgeWarnT<=0&&spawnT<=0&&enemies.length<cap){spawnT=interval; // 狂潮期間由狂潮補兵取代一般生成
-  const batch=wave>=7?2:(wave>=4&&Math.random()<.45?2:1); // 後期一次補 2 隻
+  const batch=time<210?1:(wave>=7?2:(wave>=4&&Math.random()<.45?2:1)); // fx35 前3.5分鐘不一次補2隻，之後回原節奏
   for(let bi=0;bi<batch&&enemies.length<cap;bi++){
    let type='soldier';const r=Math.random();
-   if(wave>=2&&r<.16)type='cell';else if(wave>=3&&r<.34)type='ginyu';else if(wave>=4&&r<.48)type='recoome';
+   if(wave>=2&&r<.16*er.elite)type='cell';else if(wave>=3&&r<.34*er.elite)type='ginyu';else if(wave>=4&&r<.48*er.elite)type='recoome'; // fx35 精英初期少出
    spawnEnemy(type);}
   }
  if(!bossSpawned&&time>=nextBossT&&!boss){if(surgeT>0||surgeWarnT>0)nextBossT=time+12;else spawnBoss();}
