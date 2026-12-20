@@ -27,7 +27,7 @@
   .icon-wrapper{width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.8rem;margin-bottom:16px;transition:transform .35s}
   .game-card:hover .icon-wrapper{transform:rotate(12deg) scale(1.1)}
   .game-title{font-size:1.4rem;font-weight:800;margin-bottom:8px;word-break:break-word}
-  .game-desc{font-size:.95rem;color:rgba(255,255,255,.85);line-height:1.55;margin-bottom:18px;flex-grow:1}
+  .game-desc{font-size:.92rem;color:rgba(255,255,255,.85);line-height:1.45;margin-bottom:14px;flex-grow:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .play-btn{background:#fff;color:var(--bg);padding:10px 26px;border-radius:50px;font-weight:800;font-size:.92rem}
   .game-card:hover .play-btn{background:var(--primary);color:#fff}
   .loading{font-size:1.2rem;margin:44px 16px;text-align:center;color:#e2e8f0}
@@ -73,7 +73,7 @@
 <main id="main-content">
   <header>
     <h1>AI Game Station</h1>
-    <p class="subtitle">自動抓取最新上架的 AI 互動遊戲</p>
+    <p class="subtitle">點一款開始玩</p>
   </header>
   <div id="loading-msg" class="loading"><div class="spinner"></div>正在掃描遊戲庫…</div>
   <div class="game-container" id="game-list"></div>
@@ -97,19 +97,19 @@ const GITHUB_REPO='aigames';
 const IGNORE_FOLDERS=new Set(['.git','css','js','images','assets','.github','CNAME','skip']);
 
 const GAME_METADATA={
-  'AIGoCoach':      {title:'AI 圍棋教練', icon:'🧘', desc:'專業的 AI 圍棋教練，分析棋局、陪你練棋。'},
-  'Chess 3D':       {title:'3D 西洋棋',    icon:'♞',  desc:'立體棋盤的西洋棋對決，換個角度下棋。'},
-  'Chess':          {title:'西洋棋',       icon:'♟️', desc:'經典西洋棋，挑戰 AI 對手。'},
-  'DailyEnglishAI': {title:'每日英語 AI',  icon:'📚', desc:'每日英語 AI 助手，提升語言能力。'},
-  'DragonBall-game':{title:'七龍珠小遊戲', icon:'🐉', desc:'龍珠主題小遊戲，熱血開打！'},
-  'DragonBall-Survivor':{title:'七龍珠Z：氣功特攻', icon:'🔥', ver:'20261220fx23', desc:'噠噠特攻玩法！大型星球環繞移動，小悟空約10級一階變身到自在極意功，伙伴外觀成長放獨特招式，過關換星球迎戰七大 Boss（含吉連、破壞神比魯斯），敵人隨 Boss 擊敗強化，還有定期敵人狂潮。'},
-  'Jetpack':        {title:'Jetpack 噴射背包', icon:'🚀', desc:'按住飛行、放開下降，穿縫隙收集金幣挑戰最高分！'},
-  'Learning-English':{title:'英語學習',    icon:'🔤', desc:'互動式英語學習，邊玩邊學單字。'},
-  'Reversi':        {title:'黑白棋',       icon:'⚪', desc:'經典黑白棋對決，挑戰邏輯思維。'},
-  'Tetris':         {title:'俄羅斯方塊',   icon:'🧱', desc:'經典方塊消除，越疊越快停不下來。'},
-  'gomoku':         {title:'五子棋',       icon:'⚫', desc:'五子連珠，先連成一線者勝。'},
-  'xiangqi':        {title:'象棋',         icon:'🐘', desc:'楚河漢界，傳統象棋對弈。'},
-  '猜數字':          {title:'猜數字',       icon:'🔢', desc:'猜猜看神秘數字是幾，考驗推理與運氣。'}
+  'AIGoCoach':      {title:'AI 圍棋教練', icon:'🧘', desc:'AI 陪你練圍棋。'},
+  'Chess 3D':       {title:'3D 西洋棋',    icon:'♞',  desc:'立體西洋棋對決。'},
+  'Chess':          {title:'西洋棋',       icon:'♟️', desc:'挑戰 AI 西洋棋。'},
+  'DailyEnglishAI': {title:'每日英語 AI',  icon:'📚', desc:'每日英語練習。'},
+  'DragonBall-game':{title:'七龍珠小遊戲', icon:'🐉', desc:'擊飛弗利札比距離。'},
+  'DragonBall-Survivor':{title:'七龍珠Z：氣功特攻', icon:'🔥', ver:'20261220fx24', desc:'移動射氣功，變身打 Boss。'},
+  'Jetpack':        {title:'Jetpack 噴射背包', icon:'🚀', desc:'噴射飛行穿縫隙。'},
+  'Learning-English':{title:'英語學習',    icon:'🔤', desc:'邊玩邊學單字。'},
+  'Reversi':        {title:'黑白棋',       icon:'⚪', desc:'黑白棋對決 AI。'},
+  'Tetris':         {title:'俄羅斯方塊',   icon:'🧱', desc:'方塊消除挑戰。'},
+  'gomoku':         {title:'五子棋',       icon:'⚫', desc:'先連成五子獲勝。'},
+  'xiangqi':        {title:'象棋',         icon:'🐘', desc:'傳統象棋對弈。'},
+  '猜數字':          {title:'猜數字',       icon:'🔢', desc:'推理猜神秘數字。'}
 };
 const FALLBACK_GAMES=Object.keys(GAME_METADATA);
 const RANDOM_ICONS=['🎮','🕹️','🎲','🧩','👾','🔥','✨','🏆'];
@@ -143,7 +143,7 @@ function metaFor(name,index){
   return{
     title:meta.title||name.replace(/([A-Z])/g,' $1').replace(/[-_]/g,' ').trim(),
     icon:meta.icon||RANDOM_ICONS[index%RANDOM_ICONS.length],
-    desc:meta.desc||'AI 互動遊戲體驗'
+    desc:meta.desc||'AI 小遊戲。'
   };
 }
 

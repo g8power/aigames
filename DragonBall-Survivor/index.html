@@ -90,15 +90,15 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <div id="weapPanel"><button id="weapToggle" type="button">🎒 已領招式 <span id="weapCount"></span> ▾</button><div id="weapBar"></div><div id="weapTip" class="hidden"></div></div>
 <div class="overlay" id="startScr">
   <h1>七龍珠Z<br>氣功特攻</h1>
-  <p>拖曳搖桿移動悟空走位<br>移動中也會持續自動攻擊<br>升級取得龜派氣功、龍拳等悟空武裝（氣圓斬/魔貫光殺砲是克林/比克伙伴獨特招）<br>收集龍珠經驗升級三選一<br>從小悟空一路變身到自在極意功（約10級一階，Lv80自在）！<br>招募克林、比克、達爾等伙伴，伙伴也會外觀成長放獨特招式<br>迎戰弗利札、賽魯、吉連、普烏、布羅利、破壞神比魯斯等 Boss！<br>在大型星球上移動，繞一圈回到原點<br>擊敗 Boss 前往下一顆星球，敵人也會整體強化！<br>每 3 分鐘有敵人狂潮，撐過拿雙倍經驗與獎勵！</p>
+  <p>拖曳移動，自動攻擊<br>升級變身，擊敗 Boss 換星球</p>
   <p id="bestTxt" style="color:#FFD700"></p>
   <p id="saveTxt" style="color:#8fd3ff"></p>
   <button class="big alt hidden" id="continueBtn">繼續上次戰鬥</button>
   <button class="big" id="startBtn">開始戰鬥</button>
   <button class="fsBtn" id="setBtnStart" type="button">⚙️ 設定（音效／全屏）</button>
+  <button class="fsBtn" id="helpBtn" type="button">❓ 玩法說明</button>
   <button class="fsBtn" id="fsBtn" type="button">⛶ 全屏模式</button>
-  <p class="fsNote" id="fsNote">全屏後比較不會誤觸瀏覽器工具列與返回手勢</p>
-  <p style="font-size:12px;color:#9fb6d8;margin-top:12px">戰鬥中會自動存檔，關掉頁面也能回來繼續<br>地圖擴大了，鏡頭會跟著悟空移動</p>
+  <p class="fsNote" id="fsNote"></p>
 </div>
 <div class="overlay hidden" id="levelScr"><h1 style="font-size:26px">升級！選擇技能</h1><div class="cards" id="cards"></div></div>
 <div class="overlay hidden" id="overScr"><h1 id="overTitle">戰鬥結束</h1><p id="overTxt"></p><button class="big" id="retryBtn">再戰一場</button></div>
@@ -128,6 +128,9 @@ body.in-frame .hud{padding-top:calc(env(safe-area-inset-top,0px) + 68px)}
 <button class="setBtn2" id="fsCopyBtn" type="button">📋 複製直達連結</button>
 <button class="setBtn2" id="fsCloseBtn" type="button">知道了，關閉</button>
 </div></div>
+<div class="overlay hidden" id="helpScr" style="z-index:30"><h1 style="font-size:27px">❓ 玩法說明</h1>
+<p>拖曳搖桿移動，移動中自動攻擊<br>收集龍珠升級，三選一招式／伙伴<br>小悟空約 10 級一階，Lv80 自在極意功<br>伙伴會成長並放獨特招式<br>擊敗 Boss 換星球，敵人隨之強化<br>每 3 分鐘敵人狂潮，撐過拿獎勵<br>戰鬥自動存檔，關掉也能繼續</p>
+<div class="setBox"><button class="setBtn2 primary" id="helpCloseBtn" type="button">知道了，關閉</button></div></div>
 <div class="overlay" id="rotate"><h1 style="font-size:24px">📱 請將手機轉為直式</h1></div>
 </div></div>
 <script>
@@ -650,6 +653,8 @@ async function toggleFullscreen(e){
 for(const id of ['fsBtn','fsBtn2','fsBtn3']){const b=document.getElementById(id);
  if(b){b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',toggleFullscreen);}}
 document.getElementById('fsCloseBtn').addEventListener('click',e=>{e.stopPropagation();hideFsHelp();});
+document.getElementById('helpBtn').addEventListener('click',e=>{e.stopPropagation();document.getElementById('helpScr').classList.remove('hidden');});
+document.getElementById('helpCloseBtn').addEventListener('click',e=>{e.stopPropagation();document.getElementById('helpScr').classList.add('hidden');});
 document.getElementById('fsDirectBtn').addEventListener('click',e=>{e.stopPropagation();
  const url=new URL(location.pathname,location.origin).href;
  if(IN_FRAME){window.open(url,'_blank');}else{location.href=url;}});
