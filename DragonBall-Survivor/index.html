@@ -427,6 +427,43 @@ function drawChar(img,x,y,h,face,flash,bob){
  if(flash>0){ctx.globalAlpha=.3;
   ctx.fillStyle='#fff';ctx.fillRect(-w/2,-h/2,w,h);}
  ctx.restore();}
+
+// soft flame aura: layered filled teardrop silhouettes, no hard radial bars
+function flameShape(w,h,sway,seed){
+ const wob=Math.sin(fxClock*11+seed)*h*.045, wob2=Math.cos(fxClock*8.3+seed*1.7)*w*.08;
+ ctx.beginPath();
+ ctx.moveTo(-w*.66,34);
+ ctx.bezierCurveTo(-w*1.02,16,-w*.92,-h*.18,-w*.66,-h*.38+wob);
+ ctx.bezierCurveTo(-w*.86,-h*.52,-w*.52,-h*.58,-w*.40,-h*.74);
+ ctx.bezierCurveTo(-w*.30,-h*.88,-w*.10,-h*.92,sway,-h);
+ ctx.bezierCurveTo(w*.16,-h*.90,w*.34,-h*.80,w*.44,-h*.66+wob2);
+ ctx.bezierCurveTo(w*.72,-h*.56,w*.62,-h*.40,w*.78,-h*.26-wob);
+ ctx.bezierCurveTo(w*1.0,-h*.08,w*.96,18,w*.66,34);
+ ctx.bezierCurveTo(w*.34,44,-w*.34,44,-w*.66,34);
+ ctx.closePath();}
+function drawFlameAura(x,y,w,h,cols,seed){
+ ctx.save();ctx.translate(x,y);ctx.globalCompositeOperation='lighter';
+ // side tongues: small soft flames rising at different phases
+ for(let i=-2;i<=2;i++){
+  const ph=seed+i*1.93, rise=(fxClock*.9+ (i+2)*.23)%1;
+  const tw=w*.34, th=h*(.55+.35*Math.sin(fxClock*6+ph)**2)*(1-rise*.25);
+  ctx.save();ctx.translate(i*w*.34,10-rise*16);ctx.globalAlpha=.16*(1-rise*.6);
+  const tg=ctx.createLinearGradient(0,-th,0,38);
+  tg.addColorStop(0,cols[0]);tg.addColorStop(.55,cols[1]);tg.addColorStop(1,cols[2]);
+  ctx.fillStyle=tg;flameShape(tw,th,Math.sin(fxClock*7+ph)*7,ph);ctx.fill();ctx.restore();}
+ // main layered body, outer -> inner
+ const layers=[[1,1,.30,cols[0]],[.80,.88,.34,cols[1]],[.56,.72,.38,cols[2]],[.34,.52,.42,cols[3]||cols[2]]];
+ layers.forEach((L,idx)=>{
+  const lw=w*L[0]*(1+Math.sin(fxClock*9+seed+idx*1.4)*.035);
+  const lh=h*L[1]*(1+Math.sin(fxClock*12.5+seed+idx*2.1)*.055);
+  ctx.save();ctx.globalAlpha=L[2];
+  const g=ctx.createLinearGradient(0,-lh,0,40);
+  g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.28,L[3]);
+  g.addColorStop(.78,L[3]);g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g;
+  flameShape(lw,lh,Math.sin(fxClock*6.5+seed+idx)*8,seed+idx*2.37);
+  ctx.fill();ctx.restore();});
+ ctx.restore();}
 function draw(){
  ctx.save();
  if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
@@ -452,11 +489,8 @@ function draw(){
    const ba=ctx.createRadialGradient(e.x,e.y,10,e.x,e.y,104);
    ba.addColorStop(0,'rgba(224,64,251,.5)');ba.addColorStop(1,'rgba(224,64,251,0)');
    ctx.fillStyle=ba;ctx.beginPath();ctx.arc(e.x,e.y,104+Math.sin(fxClock*8)*10,0,6.29);ctx.fill();
-   for(let i=0;i<10;i++){const a=fxClock*2.6+i/10*6.283;
-    ctx.strokeStyle='rgba(240,140,255,.85)';ctx.lineWidth=5;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(e.x+Math.cos(a)*52,e.y+Math.sin(a)*52);
-    ctx.lineTo(e.x+Math.cos(a+.2)*(88+Math.sin(fxClock*15+i)*14),e.y+Math.sin(a+.2)*(88+Math.sin(fxClock*15+i)*14));ctx.stroke();}
-   ctx.restore();}
+   ctx.restore();
+   drawFlameAura(e.x,e.y+16,66,150,['rgba(156,39,176,.55)','rgba(224,64,251,.5)','rgba(240,140,255,.5)','rgba(255,210,255,.55)'],3.1);}
   ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();
   ctx.ellipse(e.x,e.y+e.r+8,e.r*.85,e.r*.32,0,0,6.29);ctx.fill();
   drawChar(e.img,e.x,e.y,e.r*3.1*(1+(e.pop||0)*1.1),e.x<P.x?1:-1,e.flash,Math.sin(e.wob)*3);
@@ -470,15 +504,10 @@ function draw(){
   kg.addColorStop(0,'rgba(255,60,20,0)');kg.addColorStop(.75,'rgba(255,70,25,.30)');
   kg.addColorStop(.95,'rgba(255,150,40,.55)');kg.addColorStop(1,'rgba(255,190,60,0)');
   ctx.fillStyle=kg;ctx.beginPath();ctx.arc(0,0,rad*pulse,0,6.29);ctx.fill();
-  for(let i=0;i<16;i++){const a=fxClock*3.2+i/16*6.283,fl=rad*(.92+((i*37)%10)/38+Math.sin(fxClock*17+i*2.4)*.07);
-   ctx.strokeStyle=i%2?'rgba(255,110,40,.85)':'rgba(255,190,70,.9)';ctx.lineWidth=5;ctx.lineCap='round';
-   ctx.beginPath();ctx.moveTo(Math.cos(a)*rad*.8,Math.sin(a)*rad*.8);
-   ctx.lineTo(Math.cos(a+.14)*fl,Math.sin(a+.14)*fl);ctx.stroke();}
-  ctx.strokeStyle='rgba(255,140,50,.95)';ctx.lineWidth=4;
+  ctx.strokeStyle='rgba(255,140,50,.5)';ctx.lineWidth=3;
   ctx.beginPath();ctx.arc(0,0,rad*pulse,0,6.29);ctx.stroke();
-  ctx.strokeStyle='rgba(255,220,130,.8)';ctx.lineWidth=2;
-  ctx.beginPath();ctx.arc(0,0,rad*.86*pulse,0,6.29);ctx.stroke();
-  ctx.restore();}
+  ctx.restore();
+  drawFlameAura(P.x,P.y+14,rad*.72,rad*1.55,['rgba(211,47,47,.55)','rgba(255,70,25,.5)','rgba(255,140,40,.5)','rgba(255,205,110,.55)'],7.7);}
  // clone afterimages + clones
  for(const g of cloneGhosts){ctx.globalAlpha=g.t*.9;
   drawChar('goku',g.x,g.y,62,g.face,0,0);}
@@ -498,12 +527,8 @@ function draw(){
  const aura=ctx.createRadialGradient(0,0,6,0,0,64);
  aura.addColorStop(0,'rgba(255,215,0,.55)');aura.addColorStop(1,'rgba(255,215,0,0)');
  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(0,0,64+Math.sin(fxClock*9)*6,0,6.29);ctx.fill();
- for(let i=0;i<12;i++){const a=-Math.PI/2+(i-5.5)*.30+Math.sin(fxClock*13+i*1.7)*.06;
-  const fl=56+((i*53)%26)+Math.sin(fxClock*19+i*2.9)*10;
-  ctx.strokeStyle=i%2?'rgba(255,200,40,.75)':'rgba(255,240,160,.9)';ctx.lineWidth=6;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(Math.cos(a)*26,Math.sin(a)*26+8);
-  ctx.lineTo(Math.cos(a)*fl,Math.sin(a)*fl);ctx.stroke();}
  ctx.restore();
+ drawFlameAura(P.x,P.y+16,52,118,['rgba(255,143,0,.5)','rgba(255,193,7,.5)','rgba(255,224,130,.5)','rgba(255,248,200,.55)'],1.3);
  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();
  ctx.ellipse(P.x,P.y+34,26,9,0,0,6.29);ctx.fill();
  if(P.inv<=0||Math.floor(time*14)%2===0)
@@ -582,9 +607,20 @@ function draw(){
  ctx.restore();ctx.globalAlpha=1;
  // level-up gold pillar
  if(levelFx>0){ctx.save();ctx.globalCompositeOperation='lighter';
-  const pg=ctx.createLinearGradient(P.x-42,0,P.x+42,0);
-  pg.addColorStop(0,'rgba(255,215,0,0)');pg.addColorStop(.5,'rgba(255,230,130,'+(.55*Math.min(1,levelFx))+')');pg.addColorStop(1,'rgba(255,215,0,0)');
-  ctx.fillStyle=pg;ctx.fillRect(P.x-42,0,84,P.y+40);ctx.restore();}
+  const pa=Math.min(1,levelFx);
+  [[86,.20],[58,.34],[30,.5]].forEach(L=>{
+   const pg=ctx.createLinearGradient(P.x-L[0],0,P.x+L[0],0);
+   pg.addColorStop(0,'rgba(255,215,0,0)');
+   pg.addColorStop(.5,'rgba(255,232,150,'+(L[1]*pa)+')');
+   pg.addColorStop(1,'rgba(255,215,0,0)');
+   ctx.fillStyle=pg;ctx.beginPath();
+   ctx.moveTo(P.x-L[0]*.45,-20);ctx.lineTo(P.x+L[0]*.45,-20);
+   ctx.lineTo(P.x+L[0],P.y+42);ctx.lineTo(P.x-L[0],P.y+42);
+   ctx.closePath();ctx.fill();});
+  const bg2=ctx.createRadialGradient(P.x,P.y+30,4,P.x,P.y+30,88);
+  bg2.addColorStop(0,'rgba(255,236,170,'+(.65*pa)+')');bg2.addColorStop(1,'rgba(255,215,0,0)');
+  ctx.fillStyle=bg2;ctx.beginPath();ctx.ellipse(P.x,P.y+30,88,30,0,0,6.29);ctx.fill();
+  ctx.restore();}
  // bullets
  ctx.save();ctx.globalCompositeOperation='lighter';
  for(const b of bullets){
