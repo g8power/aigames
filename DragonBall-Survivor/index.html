@@ -113,18 +113,50 @@ const IMG_SRC={soldier:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOYAAAEACA
 const IMG={};
 for(const k in IMG_SRC){const im=new Image();im.src=IMG_SRC[k];IMG[k]=im;}
 // ===== audio =====
-let AC=null,muted=localStorage.getItem('dbSurvMute')==='1';
-function beep(f,d,type,v,slide){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
-  const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;
-  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),AC.currentTime+d);
-  g.gain.setValueAtTime(v||.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
-  o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
-const sShoot=()=>beep(880,.08,'square',.025,-500),sHit=()=>beep(220,.06,'triangle',.04,-100),
-sGem=()=>beep(1320,.07,'sine',.04,400),sLvl=()=>{beep(660,.12,'sine',.06);setTimeout(()=>beep(990,.16,'sine',.06),90);},
-sHurt=()=>beep(160,.18,'sawtooth',.07,-80),sBoom=()=>beep(90,.4,'sawtooth',.09,-50);
+let AC=null,masterGain=null,muted=localStorage.getItem('dbSurvMute')==='1'; // 預設有聲；只有使用者按過靜音才存 '1'
+function ensureAudio(){try{
+  if(!AC){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;
+   AC=new Ctx();
+   masterGain=AC.createGain();masterGain.gain.value=.9;
+   // 壓縮器防止多音效疊加爆音/刺耳
+   if(AC.createDynamicsCompressor){const comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-18;comp.knee.value=18;comp.ratio.value=8;
+    masterGain.connect(comp);comp.connect(AC.destination);}
+   else masterGain.connect(AC.destination);}
+  // iOS Safari：AudioContext 必須在使用者手勢中建立/resume，否則一直 suspended 沒聲音
+  if(AC.state==='suspended'||AC.state==='interrupted'){const pr=AC.resume();if(pr&&pr.catch)pr.catch(()=>{});}
+  return AC;}catch(e){return null;}}
+let audioUnlocked=false;
+function unlockAudio(test){const ac=ensureAudio();if(!ac)return;
+ const done=()=>{if(ac.state==='running'&&!audioUnlocked){audioUnlocked=true;
+   if(test&&!muted){beep(784,.09,'sine',.05);setTimeout(()=>beep(1175,.12,'sine',.05),80);}}};
+ if(ac.state==='running')done();
+ else{const pr=ac.resume();if(pr&&pr.then)pr.then(done).catch(()=>{});setTimeout(done,60);}}
+// 第一次觸控/點擊/按鍵就解鎖（capture 搶在遊戲邏輯前）；之後若被系統中斷，下一次手勢再 resume
+for(const ev of ['pointerdown','touchstart','click','keydown'])
+ addEventListener(ev,()=>{if(!audioUnlocked||(AC&&AC.state!=='running'))unlockAudio(false);},{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AC&&AC.state!=='running')ensureAudio();});
+function beep(f,d,type,v,slide){if(muted)return;try{const ac=ensureAudio();if(!ac)return;
+  // 若仍 suspended（非手勢觸發），先排程，resume 成功後 currentTime 才會前進，聲音不會遺失在過去
+  const t0=ac.currentTime+.01;
+  const o=ac.createOscillator(),g=ac.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,t0);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t0+d);
+  const vol=Math.min(.22,(v||.05)*1.9); // 舊音量太小（射擊僅 .025），整體放大但經壓縮器不刺耳
+  g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);
+  o.connect(g);g.connect(masterGain||ac.destination);o.start(t0);o.stop(t0+d+.02);}catch(e){}}
+const sShoot=()=>beep(880,.08,'square',.03,-500),sHit=()=>beep(220,.06,'triangle',.045,-100),
+sGem=()=>beep(1320,.07,'sine',.045,400),sLvl=()=>{beep(660,.12,'sine',.065);setTimeout(()=>beep(990,.16,'sine',.065),90);},
+sHurt=()=>beep(160,.18,'sawtooth',.075,-80),sBoom=()=>beep(90,.4,'sawtooth',.095,-50),
+sBoss=()=>{beep(196,.45,'sawtooth',.085,0);setTimeout(()=>beep(147,.5,'sawtooth',.085,0),180);},
+sSurge=()=>{beep(220,.4,'sawtooth',.075,220);setTimeout(()=>beep(220,.4,'sawtooth',.075,220),220);},
+sTransform=()=>{beep(220,.5,'sawtooth',.08,880);setTimeout(()=>beep(440,.45,'sawtooth',.07,880),160);};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
-document.getElementById('muteBtn').textContent=muted?'🔇':'🔊';
-document.getElementById('muteBtn').onclick=e=>{e.stopPropagation();muted=!muted;localStorage.setItem('dbSurvMute',muted?'1':'0');e.target.textContent=muted?'🔇':'🔊';};
+function updateMuteBtn(){const b=document.getElementById('muteBtn');b.textContent=muted?'🔇':'🔊';
+ b.title=muted?'音效已靜音，點按開啟':'音效開啟中，點按靜音';b.setAttribute('aria-label',b.title);}
+updateMuteBtn();
+document.getElementById('muteBtn').onclick=e=>{e.stopPropagation();muted=!muted;
+ try{localStorage.setItem('dbSurvMute',muted?'1':'0');}catch(_){}
+ updateMuteBtn();if(!muted)unlockAudio(true);}; // 取消靜音時在手勢中解鎖並播測試音確認
 // ===== state =====
 let state='menu',time=0,kills=0,shake=0,spawnT=0,wave=1,bossSpawned=false,boss=null,nextBossT=150,bossCount=0,bossKills=0,stageIdx=0,transformFx=0,planetIdx=0,planetFx=0;
 let nextSurgeT=180,surgeWarnT=0,surgeT=0,surgeSpawnT=0,surgeSpawned=0,surgeQuota=0,surgeCount=0,surgeWarn=0; // 敵人狂潮：每 3 分鐘一次，先警告再湧入
@@ -205,7 +237,7 @@ function checkTransform(silent){
    flashScreen(.45,st.glow);ring(P.x,P.y,'rgb('+st.glow+')',190,9);ring(P.x,P.y,'#ffffff',130,5);
    burst(P.x,P.y,st.nm.includes('神')?'#ff4030':st.nm.includes('藍')?'#40c4ff':st.nm.includes('自在')?'#e8f2ff':'#FFD700',70,340,1);
    floats.push({x:W/2,y:H*.3,txt:'🔥 變身！'+st.nm+'！',c:'#FFD700',t:2.4,big:1,scr:1});
-   beep(220,.5,'sawtooth',.08,880);setTimeout(()=>beep(440,.45,'sawtooth',.07,880),160);}
+   sTransform();}
   updateWeapBar();}
 }
 // ===== 伙伴（取代殘像分身，各自外觀與打法）=====
@@ -309,7 +341,7 @@ function spawnBoss(){
  document.getElementById('bossName').textContent=bt.nm;
  document.getElementById('bossName').style.color=bt.col;
  document.getElementById('bossFill').style.background=bt.bar;
- floats.push({x:W/2,y:H*.3,txt:'⚠ '+bt.nm+'出現！',c:bt.col,t:2.2,big:1,scr:1});sBoom();buzz(120);
+ floats.push({x:W/2,y:H*.3,txt:'⚠ '+bt.nm+'出現！',c:bt.col,t:2.2,big:1,scr:1});sBoss();buzz(120);
  bossWarn=2.2;shake=Math.max(shake,10);flashScreen(.35,'224,64,251');
  ring(boss.x,boss.y+40,bt.col,190,7);burst(boss.x,boss.y+30,bt.col,44,260,.8);saveT=Math.min(saveT,.05);}
 function burst(x,y,c,n,sp,life){for(let i=0;i<n;i++){const a=Math.random()*6.28,sv=(sp||120)*(.25+Math.random()*1.1);
@@ -440,7 +472,7 @@ function refreshContinueUI(){
   start.textContent='重新開始新戰鬥';
  }else{btn.classList.add('hidden');txt.textContent='';start.textContent='開始戰鬥';}
 }
-function continueGame(){
+function continueGame(){unlockAudio(true);
  const d=readSave();if(!d)return;
  reset();
  time=d.time;kills=d.kills;spawnT=d.spawnT||0;bossSpawned=!!d.bossSpawned;
@@ -565,7 +597,7 @@ document.getElementById('resumeBtn').onclick=togglePause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveGame();if(state==='play')togglePause();}});
 addEventListener('pagehide',saveGame);
 addEventListener('beforeunload',saveGame);
-function startGame(){
+function startGame(){unlockAudio(true);
  if(readSave()&&state!=='over'&&!confirm('有未完的戰鬥存檔，開始新戰鬥會覆蓋存檔，確定嗎？'))return;
  clearSave();reset();state='play';
  for(let i=0;i<3;i++)spawnEnemy('soldier'); // 開場先來 3 隻熱身（最早版節奏）
@@ -604,7 +636,7 @@ function update(dt){
   if(surgeSpawned>=surgeQuota&&!surgeAlive)endSurge(true);
   else if(surgeT<=0)endSurge(false);}
  else if(time>=nextSurgeT-5){if(boss||bossSpawned)nextSurgeT=time+25; // Boss 戰中延後，不疊加爆難
-  else{surgeWarnT=5;surgeWarn=5;buzz(140);beep(220,.5,'sawtooth',.07,220);
+  else{surgeWarnT=5;surgeWarn=5;buzz(140);sSurge();
    floats.push({x:W/2,y:H*.32,txt:'⚠ 5 秒後敵人狂潮！',c:'#ffb300',t:2.4,big:1,scr:1});saveT=Math.min(saveT,.05);}}
  // spawn（開場溫和、隨波次逐步加壓：回到最早版節奏，無下限加速）
  spawnT-=dt;
