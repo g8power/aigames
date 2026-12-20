@@ -1,764 +1,461 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HTML5 AI 中國象棋</title>
-    <style>
-        body {
-            font-family: "Microsoft JhengHei", sans-serif;
-            background-color: #f0e4d0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin: 0;
-            padding: 20px;
-            user-select: none;
-        }
-        h1 { color: #5d4037; margin-bottom: 10px; }
-        .controls {
-            margin-bottom: 15px;
-            background: #fff;
-            padding: 10px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        }
-        select, button {
-            padding: 5px 10px;
-            font-size: 16px;
-            cursor: pointer;
-        }
-        #status {
-            font-weight: bold;
-            color: #d32f2f;
-            margin-left: 10px;
-        }
-        .board {
-            width: 450px;
-            height: 500px;
-            background-color: #eecfa1;
-            border: 5px solid #8d6e63;
-            position: relative;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-            display: grid;
-            grid-template-columns: repeat(9, 1fr);
-            grid-template-rows: repeat(10, 1fr);
-        }
-        /* Grid Lines */
-        .grid-line {
-            position: absolute;
-            background-color: #5d4037;
-            z-index: 0;
-        }
-        /* River */
-        .river {
-            position: absolute;
-            top: 200px; /* Between row 4 and 5 (0-indexed 4, 50px*4) */
-            left: 5px;
-            width: 440px;
-            height: 48px; /* Slightly less than 50 to leave gap */
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 24px;
-            color: #5d4037;
-            z-index: 1;
-        }
-        /* Palace Lines */
-        .palace-line {
-            position: absolute;
-            background-color: #5d4037;
-            width: 2px;
-            transform-origin: top left;
-            z-index: 0;
-        }
-        
-        .piece {
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 28px;
-            font-weight: bold;
-            position: absolute;
-            cursor: pointer;
-            box-shadow: 2px 2px 4px rgba(0,0,0,0.4);
-            z-index: 10;
-            transition: transform 0.2s, top 0.2s, left 0.2s;
-            background: #fdf5e6;
-            /* Border inside simulation */
-            border: 2px solid; 
-        }
-        .piece.red { color: #d32f2f; border-color: #d32f2f; }
-        .piece.black { color: #212121; border-color: #212121; }
-        .piece.selected {
-            background-color: #81d4fa;
-            transform: scale(1.15);
-            z-index: 20;
-        }
-        .dot {
-            width: 12px;
-            height: 12px;
-            background-color: rgba(0, 200, 0, 0.7);
-            border-radius: 50%;
-            position: absolute;
-            z-index: 5;
-            transform: translate(-50%, -50%);
-            pointer-events: none; /* Click through to grid */
-        }
-        /* Clickable grid layer */
-        .click-layer {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            z-index: 2;
-        }
-        .loading {
-            position: fixed;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(0,0,0,0.8);
-            color: white;
-            padding: 20px;
-            border-radius: 10px;
-            display: none;
-            z-index: 100;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>象棋</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:radial-gradient(120% 90% at 50% 0%,#4a2c17 0%,#2b1a0e 55%,#170d06 100%);color:#fff;display:flex;justify-content:center;overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{width:100%;max-width:540px;height:100dvh;display:flex;flex-direction:column;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+header{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:24px;margin:0;letter-spacing:6px}
+h1 span{color:#ffb03a}
+.seg{display:flex;background:rgba(255,255,255,.10);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:#e8d5bd;font-size:14px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer}
+.seg button.on{background:linear-gradient(135deg,#ff8a3d,#e63946);color:#fff;box-shadow:0 3px 10px rgba(230,57,70,.45)}
+.seg button:disabled{opacity:.35}
+#bar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 4px}
+#status{font-size:16px;font-weight:800;color:#ffe9a8;min-height:22px;white-space:nowrap}
+#status.check{color:#ff5d5d;animation:pulse .6s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+.cap{min-height:20px;font-size:15px;letter-spacing:2px;width:100%;padding:0 2px;white-space:nowrap;overflow:hidden}
+.cap .lbl{font-size:12px;color:#c9a87c;letter-spacing:0;margin-right:4px}
+.cap .r{color:#ff7b72}.cap .b{color:#d8d8d8}
+#boardWrap{position:relative;width:min(97vw,520px,calc((100dvh - 228px)*0.9));min-width:280px;aspect-ratio:9/10;margin:2px auto;background:linear-gradient(160deg,#f3d9a4,#e8c07d 55%,#dcb06e);border:4px solid #7a4a21;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 2px #a9743a;touch-action:none;cursor:pointer}
+#boardWrap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.piece{position:absolute;width:10.4%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,6.2vw,34px);pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff8e7,#f6dfae 65%,#e3bd7d);box-shadow:0 3px 6px rgba(60,30,0,.45),inset 0 0 0 2px rgba(122,74,33,.55);z-index:3;transition:left .18s,top .18s}
+.piece::after{content:"";position:absolute;inset:7%;border-radius:50%;border:2px solid currentColor;opacity:.75}
+.piece.red{color:#c81e1e}.piece.black{color:#1c1c22}
+.piece.sel{box-shadow:0 0 0 3px #ffd166,0 0 18px 4px rgba(255,209,102,.85);z-index:5}
+.piece.incheck{box-shadow:0 0 0 3px #ff3b30,0 0 20px 6px rgba(255,59,48,.9);z-index:5}
+.dot{position:absolute;width:3.4%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:rgba(30,140,60,.75);box-shadow:0 0 0 2px rgba(255,255,255,.65);pointer-events:none;z-index:4}
+.dot.capdot{width:11.2%;background:transparent;border:3px solid rgba(230,57,70,.9);box-shadow:none}
+.last{position:absolute;width:11%;aspect-ratio:1;transform:translate(-50%,-50%);border:2px dashed rgba(37,99,235,.75);border-radius:8px;pointer-events:none;z-index:2}
+#moves{width:100%;min-height:20px;font-size:13px;color:#d9c3a3;white-space:nowrap;overflow-x:auto;overflow-y:hidden;padding:3px 2px;scrollbar-width:none}
+#moves::-webkit-scrollbar{display:none}
+#btns{width:100%;display:flex;gap:8px;margin-top:4px}
+#btns button{flex:1;border:0;border-radius:14px;padding:11px 0;font-size:16px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.13);color:#fff}
+#btns button:active{transform:scale(.97)}
+#btns button:disabled{opacity:.35}
+#btns #newBtn{background:linear-gradient(135deg,#ff8a3d,#e63946)}
+#overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,10,4,.55);z-index:9;border-radius:6px}
+#overlay.show{display:flex}
+#overlay .card{background:#fff7e8;color:#4a2c17;border-radius:20px;padding:22px 34px;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.5)}
+#overlay .big{font-size:34px;font-weight:900;letter-spacing:3px}
+#overlay .sub{font-size:14px;color:#8a6a45;margin:4px 0 14px}
+#overlay button{border:0;border-radius:999px;padding:10px 28px;font-size:16px;font-weight:800;color:#fff;background:linear-gradient(135deg,#ff8a3d,#e63946);cursor:pointer}
+@media (max-height:640px){h1{font-size:20px}#boardWrap{width:min(97vw,calc((100dvh - 205px)*0.9))}}
+</style>
 </head>
 <body>
-
-    <h1>HTML AI 中國象棋</h1>
-    
-    <div class="controls">
-        <label>難度: 
-            <select id="difficulty">
-                <option value="1">簡單 (新手)</option>
-                <option value="2" selected>普通 (進階)</option>
-                <option value="3">困難 (大師)</option>
-            </select>
-        </label>
-        <button onclick="resetGame()">重新開始</button>
-        <span id="status">紅方走棋</span>
+<div id="app">
+  <header>
+    <h1>象<span>棋</span></h1>
+    <div class="seg" id="modeSeg">
+      <button data-mode="ai" class="on">人機</button><button data-mode="2p">雙人</button>
     </div>
-
-    <div class="board" id="board">
-        <div class="river">楚 河 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 漢 界</div>
-        <div class="click-layer" onclick="handleBoardClick(event)"></div>
+  </header>
+  <div id="bar">
+    <div id="status">紅方走</div>
+    <div class="seg" id="diffSeg">
+      <button data-diff="1">簡單</button><button data-diff="2" class="on">普通</button><button data-diff="3">困難</button>
     </div>
-    
-    <div id="loading" class="loading">電腦思考中...</div>
-
+  </div>
+  <div class="cap" id="capByRed"><span class="lbl">紅吃</span></div>
+  <div id="boardWrap">
+    <svg id="lines" viewBox="0 0 900 1000" preserveAspectRatio="none"></svg>
+    <div id="overlay"><div class="card"><div class="big" id="ovBig"></div><div class="sub" id="ovSub"></div><button id="ovBtn">再來一局</button></div></div>
+  </div>
+  <div class="cap" id="capByBlack"><span class="lbl">黑吃</span></div>
+  <div id="moves"></div>
+  <div id="btns">
+    <button id="undoBtn">悔棋</button>
+    <button id="newBtn">新局</button>
+    <button id="soundBtn">🔊 音效</button>
+  </div>
+</div>
 <script>
-    // --- Configuration ---
-    const BOARD_WIDTH = 9;
-    const BOARD_HEIGHT = 10;
-    const SQUARE_SIZE = 50;
-    const START_FEN = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
-
-    // Piece Values for AI
-    const PIECE_VAL = {
-        'k': 10000, 'a': 20, 'b': 20, 'n': 40, 'r': 90, 'c': 45, 'p': 10,
-        'K': 10000, 'A': 20, 'B': 20, 'N': 40, 'R': 90, 'C': 45, 'P': 10
-    };
-    
-    // Board representation: 1D array of size 90 (0-89). 
-    // y * 9 + x. Top-left is 0.
-    let board = new Array(90).fill(null);
-    let turn = 'w'; // 'w' (Red) or 'b' (Black)
-    let selectedSquare = -1;
-    let legalMoves = [];
-    let gameOver = false;
-    let aiWorker = null; // Simulating threading via timeouts
-
-    // DOM Elements
-    const boardEl = document.getElementById('board');
-    const statusEl = document.getElementById('status');
-    const loadingEl = document.getElementById('loading');
-    
-    // --- Initialization ---
-    function initBoardUI() {
-        // Draw Horizontal Lines
-        for(let i=0; i<10; i++) {
-            let line = document.createElement('div');
-            line.className = 'grid-line';
-            line.style.width = '400px';
-            line.style.height = '1px';
-            line.style.left = '25px';
-            line.style.top = (25 + i * 50) + 'px';
-            boardEl.appendChild(line);
+"use strict";
+/*PURE START*/
+// Board: 90 cells, idx = y*9+x. x:0-8 left->right, y:0-9 top(black)->bottom(red).
+// Piece: {t:'K|A|B|N|R|C|P', s:'r'|'b'} or null.
+const CH={r:{K:"帥",A:"仕",B:"相",N:"傌",R:"俥",C:"炮",P:"兵"},
+          b:{K:"將",A:"士",B:"象",N:"馬",R:"車",C:"炮",P:"卒"}};
+const VAL={K:100000,R:600,C:300,N:285,B:120,A:120,P:60};
+function startBoard(){
+  const b=new Array(90).fill(null);
+  const back=["R","N","B","A","K","A","B","N","R"];
+  for(let x=0;x<9;x++){b[x]={t:back[x],s:"b"};b[81+x]={t:back[x],s:"r"};}
+  b[19]={t:"C",s:"b"};b[25]={t:"C",s:"b"};b[64]={t:"C",s:"r"};b[70]={t:"C",s:"r"};
+  for(const x of [0,2,4,6,8]){b[27+x]={t:"P",s:"b"};b[54+x]={t:"P",s:"r"};}
+  return b;
+}
+const inB=(x,y)=>x>=0&&x<9&&y>=0&&y<10;
+const opp=s=>s==="r"?"b":"r";
+// Pseudo-legal target indices for piece at idx (own-piece targets excluded).
+function pseudoMoves(b,idx){
+  const p=b[idx];if(!p)return[];
+  const x=idx%9,y=(idx/9)|0,out=[];
+  const add=(tx,ty)=>{if(!inB(tx,ty))return;const q=b[ty*9+tx];if(!q||q.s!==p.s)out.push(ty*9+tx);};
+  const palace=(tx,ty)=>tx>=3&&tx<=5&&(p.s==="b"?ty<=2:ty>=7);
+  if(p.t==="R"||p.t==="C"){
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+      let tx=x+dx,ty=y+dy,screen=false;
+      while(inB(tx,ty)){
+        const q=b[ty*9+tx];
+        if(p.t==="R"){
+          if(!q)out.push(ty*9+tx);
+          else{if(q.s!==p.s)out.push(ty*9+tx);break;}
+        }else{ // cannon: capture only over exactly one screen
+          if(!screen){if(!q)out.push(ty*9+tx);else screen=true;}
+          else if(q){if(q.s!==p.s)out.push(ty*9+tx);break;}
         }
-        // Draw Vertical Lines (Split for river)
-        for(let i=0; i<9; i++) {
-            // Top half
-            let line1 = document.createElement('div');
-            line1.className = 'grid-line';
-            line1.style.width = '1px';
-            line1.style.height = '200px';
-            line1.style.left = (25 + i * 50) + 'px';
-            line1.style.top = '25px';
-            boardEl.appendChild(line1);
-            
-            // Bottom half
-            let line2 = document.createElement('div');
-            line2.className = 'grid-line';
-            line2.style.width = '1px';
-            line2.style.height = '200px';
-            line2.style.left = (25 + i * 50) + 'px';
-            line2.style.top = '275px';
-            boardEl.appendChild(line2);
-
-            // Side lines connect through river
-            if(i === 0 || i === 8) {
-                let riverLine = document.createElement('div');
-                riverLine.className = 'grid-line';
-                riverLine.style.width = '1px';
-                riverLine.style.height = '50px';
-                riverLine.style.left = (25 + i * 50) + 'px';
-                riverLine.style.top = '225px';
-                boardEl.appendChild(riverLine);
-            }
-        }
-        // Palace Diagonals
-        const drawDiag = (x1, y1, x2, y2) => {
-            let line = document.createElement('div');
-            line.className = 'palace-line';
-            let length = Math.sqrt(Math.pow((x2-x1)*50, 2) + Math.pow((y2-y1)*50, 2));
-            line.style.width = length + 'px';
-            line.style.left = (25 + x1 * 50) + 'px';
-            line.style.top = (25 + y1 * 50) + 'px';
-            let angle = Math.atan2(y2-y1, x2-x1) * 180 / Math.PI;
-            line.style.transform = `rotate(${angle}deg)`;
-            boardEl.appendChild(line);
-        }
-        // Top Palace
-        drawDiag(3,0, 5,2); drawDiag(5,0, 3,2);
-        // Bottom Palace
-        drawDiag(3,7, 5,9); drawDiag(5,7, 3,9);
+        tx+=dx;ty+=dy;
+      }
     }
-
-    function fenToBoard(fen) {
-        board.fill(null);
-        let parts = fen.split(' ');
-        let rows = parts[0].split('/');
-        for(let r=0; r<10; r++) {
-            let c = 0;
-            for(let char of rows[r]) {
-                if(!isNaN(char)) {
-                    c += parseInt(char);
-                } else {
-                    let color = (char === char.toUpperCase()) ? 'w' : 'b';
-                    board[r*9 + c] = { type: char.toLowerCase(), color: color, char: char };
-                    c++;
-                }
-            }
-        }
-        turn = parts[1] || 'w';
+  }else if(p.t==="N"){ // horse, hobble leg
+    for(const[dx,dy,lx,ly]of[[1,-2,0,-1],[-1,-2,0,-1],[1,2,0,1],[-1,2,0,1],[2,-1,1,0],[2,1,1,0],[-2,-1,-1,0],[-2,1,-1,0]]){
+      if(inB(x+lx,y+ly)&&b[(y+ly)*9+(x+lx)])continue;
+      add(x+dx,y+dy);
     }
-
-    function renderPieces() {
-        // Remove old pieces and dots
-        document.querySelectorAll('.piece, .dot').forEach(e => e.remove());
-        
-        for(let i=0; i<90; i++) {
-            if(board[i]) {
-                let p = board[i];
-                let div = document.createElement('div');
-                div.className = `piece ${p.color === 'w' ? 'red' : 'black'}`;
-                div.innerText = getPieceChar(p.char);
-                let x = (i % 9) * 50;
-                let y = Math.floor(i / 9) * 50;
-                div.style.left = (x + 3) + 'px'; // +3 for centering correction
-                div.style.top = (y + 3) + 'px';
-                div.dataset.idx = i;
-                div.onclick = (e) => {
-                    e.stopPropagation();
-                    handlePieceClick(i);
-                };
-                if(i === selectedSquare) div.classList.add('selected');
-                boardEl.appendChild(div);
-            }
-        }
-        
-        // Render legal moves dots
-        if(selectedSquare !== -1) {
-            legalMoves.forEach(move => {
-                let div = document.createElement('div');
-                div.className = 'dot';
-                let x = (move % 9) * 50 + 25;
-                let y = Math.floor(move / 9) * 50 + 25;
-                div.style.left = x + 'px';
-                div.style.top = y + 'px';
-                boardEl.appendChild(div);
-            });
-        }
-        
-        statusEl.innerText = gameOver ? (turn === 'w' ? "黑方勝!" : "紅方勝!") : (turn === 'w' ? "輪到紅方" : "輪到黑方");
+  }else if(p.t==="B"){ // elephant: 2 diag, eye block, own half only
+    for(const[dx,dy]of[[2,2],[2,-2],[-2,2],[-2,-2]]){
+      const tx=x+dx,ty=y+dy;
+      if(!inB(tx,ty))continue;
+      if(p.s==="b"?ty>4:ty<5)continue; // cannot cross river
+      if(b[(y+dy/2)*9+(x+dx/2)])continue; // blocked eye
+      add(tx,ty);
     }
-
-    function getPieceChar(char) {
-        const map = {
-            'K': '帥', 'A': '仕', 'B': '相', 'N': '傌', 'R': '俥', 'C': '炮', 'P': '兵',
-            'k': '將', 'a': '士', 'b': '象', 'n': '馬', 'r': '車', 'c': '包', 'p': '卒'
-        };
-        return map[char];
+  }else if(p.t==="A"){
+    for(const[dx,dy]of[[1,1],[1,-1],[-1,1],[-1,-1]])
+      if(palace(x+dx,y+dy))add(x+dx,y+dy);
+  }else if(p.t==="K"){
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])
+      if(palace(x+dx,y+dy))add(x+dx,y+dy);
+    // flying generals: capture opposing general along open file
+    const dir=p.s==="r"?-1:1;let ty=y+dir;
+    while(inB(x,ty)){
+      const q=b[ty*9+x];
+      if(q){if(q.t==="K"&&q.s!==p.s)out.push(ty*9+x);break;}
+      ty+=dir;
     }
+  }else if(p.t==="P"){
+    const dir=p.s==="r"?-1:1;
+    add(x,y+dir);
+    const crossed=p.s==="r"?y<=4:y>=5;
+    if(crossed){add(x-1,y);add(x+1,y);}
+  }
+  return out;
+}
+function findGeneral(b,s){for(let i=0;i<90;i++)if(b[i]&&b[i].t==="K"&&b[i].s===s)return i;return -1;}
+function inCheck(b,s){
+  const g=findGeneral(b,s);if(g<0)return true;
+  for(let i=0;i<90;i++){
+    const p=b[i];
+    if(p&&p.s!==s&&pseudoMoves(b,i).includes(g))return true;
+  }
+  return false;
+}
+// Fully legal moves for one piece (may not leave own general in check).
+function legalMovesFrom(b,idx){
+  const p=b[idx];if(!p)return[];
+  return pseudoMoves(b,idx).filter(to=>{
+    const cap=b[to];b[to]=p;b[idx]=null;
+    const ok=!inCheck(b,p.s);
+    b[idx]=p;b[to]=cap;
+    return ok;
+  });
+}
+function allLegalMoves(b,s){
+  const out=[];
+  for(let i=0;i<90;i++)if(b[i]&&b[i].s===s)
+    for(const to of legalMovesFrom(b,i))out.push({from:i,to});
+  return out;
+}
+// Static evaluation from side `s` perspective (positive = good for s).
+function evaluate(b,s){
+  let score=0;
+  for(let i=0;i<90;i++){
+    const p=b[i];if(!p)continue;
+    const x=i%9,y=(i/9)|0;
+    let v=VAL[p.t];
+    const adv=p.s==="r"?9-y:y; // advancement toward enemy
+    if(p.t==="P"){v+=adv*4;if(p.s==="r"?y<=4:y>=5)v+=55;if(x>=3&&x<=5)v+=8;}
+    else if(p.t==="N"||p.t==="C")v+=(4-Math.abs(x-4))*3+adv*0.7;
+    else if(p.t==="R")v+=(4-Math.abs(x-4))*2;
+    score+=p.s===s?v:-v;
+  }
+  return score;
+}
+let searchDeadline=0,nodeCount=0;
+function orderMoves(b,moves){
+  for(const m of moves){const c=b[m.to];m.sc=c?VAL[c.t]*10-VAL[b[m.from].t]/10:0;}
+  moves.sort((a,c)=>c.sc-a.sc);
+  return moves;
+}
+// Capture-only extension so trades are not cut off mid-exchange (horizon effect).
+function qsearch(b,alpha,beta,side,ply){
+  const stand=evaluate(b,side);
+  if(ply>=10)return stand;
+  if((++nodeCount&2047)===0&&Date.now()>searchDeadline)return stand;
+  const checked=inCheck(b,side);
+  if(!checked){
+    if(stand>=beta)return stand;
+    if(stand>alpha)alpha=stand;
+  }
+  let moves=allLegalMoves(b,side);
+  if(moves.length===0)return -100000+ply;
+  if(!checked)moves=moves.filter(m=>b[m.to]);
+  orderMoves(b,moves);
+  let best=checked?-Infinity:stand;
+  for(const m of moves){
+    const cap=b[m.to];b[m.to]=b[m.from];b[m.from]=null;
+    const v=-qsearch(b,-beta,-alpha,opp(side),ply+1);
+    b[m.from]=b[m.to];b[m.to]=cap;
+    if(v>best)best=v;
+    if(best>alpha)alpha=best;
+    if(alpha>=beta)break;
+  }
+  return best;
+}
+function negamax(b,depth,alpha,beta,side,ply){
+  if(depth===0)return qsearch(b,alpha,beta,side,ply);
+  if((++nodeCount&2047)===0&&Date.now()>searchDeadline)return evaluate(b,side);
+  const moves=orderMoves(b,allLegalMoves(b,side));
+  if(moves.length===0)return -100000+ply; // checkmate or stalemate: side to move loses
+  let best=-Infinity;
+  for(const m of moves){
+    const cap=b[m.to];b[m.to]=b[m.from];b[m.from]=null;
+    const v=-negamax(b,depth-1,-beta,-alpha,opp(side),ply+1);
+    b[m.from]=b[m.to];b[m.to]=cap;
+    if(v>best)best=v;
+    if(best>alpha)alpha=best;
+    if(alpha>=beta)break;
+    if(Date.now()>searchDeadline)break;
+  }
+  return best;
+}
+// Pick a move for `side`. depth 1/2/3; easy adds blunders via random top pick.
+function aiPick(b,side,depth){
+  searchDeadline=Date.now()+(depth>=3?2600:1200);nodeCount=0;
+  const moves=orderMoves(b,allLegalMoves(b,side));
+  if(!moves.length)return null;
+  const scored=[];
+  let alpha=-Infinity;
+  for(const m of moves){
+    const cap=b[m.to];b[m.to]=b[m.from];b[m.from]=null;
+    const v=-negamax(b,depth-1,-Infinity,-alpha,opp(side),1);
+    b[m.from]=b[m.to];b[m.to]=cap;
+    scored.push({m,v});
+    if(v>alpha)alpha=v;
+    if(Date.now()>searchDeadline)break;
+  }
+  scored.sort((a,c)=>c.v-a.v);
+  if(depth===1&&scored.length>1&&Math.random()<0.45){
+    const pool=scored.slice(0,Math.min(6,scored.length));
+    return pool[(Math.random()*pool.length)|0].m;
+  }
+  const top=scored.filter(s=>s.v>=scored[0].v-1);
+  return top[(Math.random()*top.length)|0].m;
+}
+/*PURE END*/
 
-    // --- Game Logic ---
-
-    function getLegalMoves(pos, side) {
-        let moves = [];
-        for(let i=0; i<90; i++) {
-            if(board[i] && board[i].color === side) {
-                let pieceMoves = generatePseudoLegalMoves(i, board[i].type, side);
-                // Filter moves that leave King in check? 
-                // Simplified: We verify later or allow engine to prune bad moves. 
-                // For UI, we simply show pseudo-legal but do a basic check test if wanted.
-                // For simplicity in this single-file, we show pseudo-legal. 
-                // However, user can't make move that leaves king under attack.
-                pieceMoves.forEach(to => {
-                    if(!isKingCheckAfterMove(i, to, side)) {
-                        moves.push({from: i, to: to});
-                    }
-                });
-            }
-        }
-        return moves;
+// ---------- UI ----------
+const $=id=>document.getElementById(id);
+const wrap=$("boardWrap"),statusEl=$("status"),movesEl=$("moves");
+// Intersection coords in % of wrap: padding 0.55 cell each side (9x10 cells area).
+const px=x=>(0.55+x)/9*100, py=y=>(0.55+y)/10*100;
+(function drawLines(){
+  const X=x=>(0.55+x)/9*900, Y=y=>(0.55+y)/10*1000, L=[];
+  const line=(x1,y1,x2,y2,w)=>L.push(`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="#6b4423" stroke-width="${w||2.4}"/>`);
+  for(let y=0;y<10;y++)line(0,y,8,y,y===0||y===9?3.4:2.2);
+  for(let x=0;x<9;x++){
+    if(x===0||x===8)line(x,0,x,9,3.4);
+    else{line(x,0,x,4);line(x,5,x,9);}
+  }
+  line(3,0,5,2);line(5,0,3,2);line(3,7,5,9);line(5,7,3,9); // palaces
+  // position markers (cannon & pawn points)
+  const mark=(x,y)=>{
+    for(const sx of[-1,1])for(const sy of[-1,1]){
+      if(x===0&&sx<0)continue;if(x===8&&sx>0)continue;
+      L.push(`<path d="M ${X(x)+sx*7} ${Y(y)+sy*22} L ${X(x)+sx*7} ${Y(y)+sy*7} L ${X(x)+sx*22} ${Y(y)+sy*7}" fill="none" stroke="#6b4423" stroke-width="2.2"/>`);
     }
+  };
+  for(const[x,y]of[[1,2],[7,2],[1,7],[7,7],[0,3],[2,3],[4,3],[6,3],[8,3],[0,6],[2,6],[4,6],[6,6],[8,6]])mark(x,y);
+  L.push(`<text x="${X(1.7)}" y="${Y(4.5)+16}" font-size="46" fill="#6b4423" font-weight="700" letter-spacing="14">楚河</text>`);
+  L.push(`<text x="${X(5.6)}" y="${Y(4.5)+16}" font-size="46" fill="#6b4423" font-weight="700" letter-spacing="14">漢界</text>`);
+  $("lines").innerHTML=L.join("");
+})();
 
-    function generatePseudoLegalMoves(idx, type, side) {
-        let moves = [];
-        let x = idx % 9;
-        let y = Math.floor(idx / 9);
-        
-        const add = (tx, ty) => {
-            if(tx>=0 && tx<9 && ty>=0 && ty<10) {
-                let target = ty*9 + tx;
-                if(!board[target] || board[target].color !== side) {
-                    moves.push(target);
-                }
-            }
-        };
+let board,turn,selected,selMoves,lastMove,history,moveLog,capBy,noCap,gameOver,thinking;
+let mode="ai",diff=2,soundOn=true,aiToken=0,audioCtx=null;
+const HUMAN="r",AI="b";
 
-        const addLine = (dx, dy) => {
-            let tx = x + dx, ty = y + dy;
-            while(tx>=0 && tx<9 && ty>=0 && ty<10) {
-                let target = ty*9 + tx;
-                if(!board[target]) {
-                    moves.push(target);
-                } else {
-                    if(board[target].color !== side) moves.push(target);
-                    break;
-                }
-                tx += dx; ty += dy;
-            }
-        };
-
-        const addCannon = (dx, dy) => {
-            let tx = x + dx, ty = y + dy;
-            let jump = false;
-            while(tx>=0 && tx<9 && ty>=0 && ty<10) {
-                let target = ty*9 + tx;
-                if(!jump) {
-                    if(!board[target]) moves.push(target);
-                    else jump = true;
-                } else {
-                    if(board[target]) {
-                        if(board[target].color !== side) moves.push(target);
-                        break;
-                    }
-                }
-                tx += dx; ty += dy;
-            }
-        };
-
-        switch(type) {
-            case 'k': // King/General
-                [[0,1], [0,-1], [1,0], [-1,0]].forEach(([dx, dy]) => {
-                    let tx = x+dx, ty = y+dy;
-                    if(tx>=3 && tx<=5 && ((side==='w' && ty>=7 && ty<=9) || (side==='b' && ty>=0 && ty<=2))) {
-                        add(tx, ty);
-                    }
-                });
-                // Flying General rule logic is complex to gen here, usually checked in "isCheck"
-                break;
-            case 'a': // Advisor
-                [[1,1], [1,-1], [-1,1], [-1,-1]].forEach(([dx, dy]) => {
-                    let tx = x+dx, ty = y+dy;
-                    if(tx>=3 && tx<=5 && ((side==='w' && ty>=7 && ty<=9) || (side==='b' && ty>=0 && ty<=2))) {
-                        add(tx, ty);
-                    }
-                });
-                break;
-            case 'b': // Elephant
-                [[2,2], [2,-2], [-2,2], [-2,-2]].forEach(([dx, dy]) => {
-                    let tx = x+dx, ty = y+dy;
-                    let eyeX = x + dx/2, eyeY = y + dy/2; // Elephant eye
-                    if(tx>=0 && tx<9 && ((side==='w' && ty>=5) || (side==='b' && ty<=4))) {
-                        if(!board[eyeY*9 + eyeX]) add(tx, ty);
-                    }
-                });
-                break;
-            case 'n': // Horse
-                [[1,2], [1,-2], [-1,2], [-1,-2], [2,1], [2,-1], [-2,1], [-2,-1]].forEach(([dx, dy]) => {
-                    let tx = x+dx, ty = y+dy;
-                    let legX = x + (Math.abs(dx)===2 ? dx/2 : 0);
-                    let legY = y + (Math.abs(dy)===2 ? dy/2 : 0);
-                    if(tx>=0 && tx<9 && ty>=0 && ty<10) {
-                        if(!board[legY*9 + legX]) add(tx, ty);
-                    }
-                });
-                break;
-            case 'r': // Chariot
-                addLine(0, 1); addLine(0, -1); addLine(1, 0); addLine(-1, 0);
-                break;
-            case 'c': // Cannon
-                addCannon(0, 1); addCannon(0, -1); addCannon(1, 0); addCannon(-1, 0);
-                break;
-            case 'p': // Pawn
-                let dir = (side === 'w') ? -1 : 1;
-                let crossedRiver = (side === 'w') ? (y < 5) : (y > 4);
-                add(x, y+dir);
-                if(crossedRiver) {
-                    add(x+1, y); add(x-1, y);
-                }
-                break;
-        }
-        return moves;
-    }
-
-    function isKingCheckAfterMove(from, to, side) {
-        // Temporarily move
-        let savedTo = board[to];
-        let savedFrom = board[from];
-        board[to] = board[from];
-        board[from] = null;
-        
-        let kingIdx = -1;
-        for(let i=0; i<90; i++) {
-            if(board[i] && board[i].type === 'k' && board[i].color === side) {
-                kingIdx = i;
-                break;
-            }
-        }
-        
-        let inCheck = isAttacked(kingIdx, side);
-        
-        // Check "Flying General" (kings facing each other without obstruction)
-        if(!inCheck) {
-            let otherKing = -1;
-            let opp = side==='w'?'b':'w';
-            for(let i=0; i<90; i++) {
-                if(board[i] && board[i].type === 'k' && board[i].color === opp) {
-                    otherKing = i; break;
-                }
-            }
-            if(kingIdx%9 === otherKing%9) { // Same column
-                let min = Math.min(kingIdx, otherKing);
-                let max = Math.max(kingIdx, otherKing);
-                let obstruction = false;
-                for(let k=min+9; k<max; k+=9) {
-                    if(board[k]) { obstruction = true; break; }
-                }
-                if(!obstruction) inCheck = true;
-            }
-        }
-
-        // Undo move
-        board[from] = savedFrom;
-        board[to] = savedTo;
-        
-        return inCheck;
-    }
-
-    function isAttacked(idx, side) {
-        // Simplified check: see if any opponent piece can move to idx
-        let opp = (side === 'w') ? 'b' : 'w';
-        for(let i=0; i<90; i++) {
-            if(board[i] && board[i].color === opp) {
-                let moves = generatePseudoLegalMoves(i, board[i].type, opp);
-                if(moves.includes(idx)) return true;
-            }
-        }
-        return false;
-    }
-
-    function makeMove(from, to) {
-        board[to] = board[from];
-        board[from] = null;
-        turn = (turn === 'w') ? 'b' : 'w';
-        selectedSquare = -1;
-        legalMoves = [];
-        renderPieces();
-
-        // Check for Game Over (Win)
-        let kingFound = false;
-        let opp = turn;
-        for(let i=0; i<90; i++) if(board[i] && board[i].type === 'k' && board[i].color === opp) kingFound = true;
-        
-        if(!kingFound) {
-            gameOver = true;
-            alert((turn === 'w' ? "紅方" : "黑方") + " 贏了!");
-            return;
-        }
-
-        if(turn === 'b' && !gameOver) {
-            setTimeout(aiMove, 100);
-        }
-    }
-
-    // --- UI Interactions ---
-
-    function handlePieceClick(idx) {
-        if(gameOver) return;
-        if(turn === 'b') return; // AI's turn
-
-        if(board[idx].color === 'w') {
-            selectedSquare = idx;
-            // Get valid moves for this piece
-            let rawMoves = generatePseudoLegalMoves(idx, board[idx].type, 'w');
-            legalMoves = rawMoves.filter(to => !isKingCheckAfterMove(idx, to, 'w'));
-            renderPieces();
-        } else if(selectedSquare !== -1 && legalMoves.includes(idx)) {
-            // Capture
-            makeMove(selectedSquare, idx);
-        }
-    }
-
-    function handleBoardClick(e) {
-        if(gameOver || turn === 'b' || selectedSquare === -1) return;
-        
-        // 1. 取得棋盤目前的尺寸與位置 (包含縮放後的)
-        let rect = boardEl.getBoundingClientRect();
-        
-        // 2. 計算現在一格實際上是多少像素 (動態計算)
-        // 棋盤分為 9 行 10 列
-        let cellWidth = rect.width / 9;
-        let cellHeight = rect.height / 10;
-
-        // 3. 換算點擊座標 (相對於棋盤左上角)
-        let x = Math.floor((e.clientX - rect.left) / cellWidth);
-        let y = Math.floor((e.clientY - rect.top) / cellHeight);
-        
-        // 4. 確保點擊在棋盤範圍內
-        if(x >= 0 && x < 9 && y >= 0 && y < 10) {
-            let target = y * 9 + x;
-            
-            // --- 修正重點在這裡 ---
-            // 原本的 legalMoves 是一個數字陣列 (例如 [19, 20])
-            // 直接用 includes 檢查 target 是否在列表內即可
-            if(legalMoves.includes(target)) {
-                makeMove(selectedSquare, target);
-            } else {
-                // 如果點的不是合法移動點，且不是自己(避免誤觸取消)，才取消選取
-                if(target !== selectedSquare) {
-                    selectedSquare = -1;
-                    legalMoves = [];
-                    renderPieces();
-                }
-            }
-        }
-    }
-
-    function resetGame() {
-        fenToBoard(START_FEN);
-        gameOver = false;
-        renderPieces();
-    }
-
-    // --- AI Engine ---
-
-    function aiMove() {
-        loadingEl.style.display = 'block';
-        
-        // Use timeout to allow UI to render "Thinking..."
-        setTimeout(() => {
-            let depth = parseInt(document.getElementById('difficulty').value);
-            // Difficulty Mapping:
-            // 1: Easy (Depth 2, high randomness)
-            // 2: Medium (Depth 3)
-            // 3: Hard (Depth 4)
-            let searchDepth = (depth === 1) ? 2 : (depth === 2 ? 3 : 4);
-            
-            let bestMove = minimaxRoot(searchDepth, true);
-            
-            loadingEl.style.display = 'none';
-            if(bestMove) {
-                makeMove(bestMove.from, bestMove.to);
-            } else {
-                alert("黑方無路可走，紅方勝!");
-                gameOver = true;
-            }
-        }, 50);
-    }
-
-    function evaluate() {
-        let score = 0;
-        for(let i=0; i<90; i++) {
-            if(board[i]) {
-                let val = PIECE_VAL[board[i].char];
-                // Position bonuses (simplified)
-                if(board[i].type === 'p') {
-                    // Advance pawns bonus
-                    let y = Math.floor(i/9);
-                    if(board[i].color === 'b' && y > 4) val += 20; // Black pawn crossed river
-                    if(board[i].color === 'w' && y < 5) val += 20;
-                }
-                
-                if(board[i].color === 'b') score += val;
-                else score -= val;
-            }
-        }
-        return score;
-    }
-
-    function minimaxRoot(depth, isMaximizing) {
-        let newMoves = getAllMoves('b'); // Black AI
-        let bestMove = null;
-        let bestValue = -Infinity;
-        
-        // Randomize move order for variety
-        newMoves.sort(() => Math.random() - 0.5);
-
-        for(let i = 0; i < newMoves.length; i++) {
-            let move = newMoves[i];
-            let captured = board[move.to];
-            
-            // Do move
-            board[move.to] = board[move.from];
-            board[move.from] = null;
-            
-            let value = minimax(depth - 1, -Infinity, Infinity, !isMaximizing);
-            
-            // Undo move
-            board[move.from] = board[move.to];
-            board[move.to] = captured;
-            
-            if(value >= bestValue) {
-                bestValue = value;
-                bestMove = move;
-            }
-        }
-        return bestMove;
-    }
-
-    function minimax(depth, alpha, beta, isMaximizing) {
-        if (depth === 0) {
-            return evaluate();
-        }
-
-        let side = isMaximizing ? 'b' : 'w';
-        let possibleMoves = getAllMoves(side);
-        
-        if (possibleMoves.length === 0) return isMaximizing ? -100000 : 100000;
-
-        if (isMaximizing) {
-            let bestVal = -Infinity;
-            for (let i = 0; i < possibleMoves.length; i++) {
-                let move = possibleMoves[i];
-                let captured = board[move.to];
-                
-                board[move.to] = board[move.from];
-                board[move.from] = null;
-                
-                // Check if King is eaten (Win condition in tree)
-                if(captured && captured.type === 'k') { 
-                     board[move.from] = board[move.to]; board[move.to] = captured;
-                     return 100000 + depth; 
-                }
-
-                let value = minimax(depth - 1, alpha, beta, false);
-                
-                board[move.from] = board[move.to];
-                board[move.to] = captured;
-                
-                bestVal = Math.max(bestVal, value);
-                alpha = Math.max(alpha, bestVal);
-                if (beta <= alpha) {
-                    break;
-                }
-            }
-            return bestVal;
-        } else {
-            let bestVal = Infinity;
-            for (let i = 0; i < possibleMoves.length; i++) {
-                let move = possibleMoves[i];
-                let captured = board[move.to];
-                
-                board[move.to] = board[move.from];
-                board[move.from] = null;
-                
-                if(captured && captured.type === 'k') {
-                     board[move.from] = board[move.to]; board[move.to] = captured;
-                     return -100000 - depth; 
-                }
-
-                let value = minimax(depth - 1, alpha, beta, true);
-                
-                board[move.from] = board[move.to];
-                board[move.to] = captured;
-                
-                bestVal = Math.min(bestVal, value);
-                beta = Math.min(beta, bestVal);
-                if (beta <= alpha) {
-                    break;
-                }
-            }
-            return bestVal;
-        }
-    }
-
-    function getAllMoves(side) {
-        let allMoves = [];
-        for(let i=0; i<90; i++) {
-            if(board[i] && board[i].color === side) {
-                let moves = generatePseudoLegalMoves(i, board[i].type, side);
-                moves.forEach(to => {
-                    // Basic sanity check: don't move into immediate king capture (check)
-                    // Optimization: In deep search, we allow pseudo moves and penalize king capture heavily
-                    // But for valid gameplay we must check legality slightly
-                    if(!isKingCheckAfterMove(i, to, side)) {
-                        allMoves.push({from: i, to: to});
-                    }
-                });
-            }
-        }
-        return allMoves;
-    }
-
-    // --- 手機版自適應優化 ---
-    function fitToScreen() {
-        const board = document.getElementById('board');
-        const screenWidth = window.innerWidth;
-        const boardWidth = 460; // 棋盤原始寬度 + 邊距緩衝
-        
-        // 如果螢幕比棋盤窄，就進行縮放
-        if (screenWidth < boardWidth) {
-            const scale = (screenWidth - 20) / 450; // 留 20px 邊距
-            board.style.transform = `scale(${scale})`;
-            board.style.transformOrigin = 'top center'; // 從上方置中縮放
-            
-            // 修正縮放後下方留白過多的問題
-            // 原始高度 500px，縮放後實際上只佔了 500 * scale
-            const heightDiff = 500 * (1 - scale);
-            board.style.marginBottom = `-${heightDiff}px`; 
-        } else {
-            board.style.transform = 'none';
-            board.style.marginBottom = '0';
-        }
-    }
-
-    // 監聽視窗改變大小 (旋轉螢幕時觸發)
-    window.addEventListener('resize', fitToScreen);
-
-
-    // Start
-    initBoardUI();
-    fitToScreen();
-    resetGame();
-
+function snapshot(){
+  return JSON.stringify({board,turn,lastMove,moveLog,capBy,noCap});
+}
+function restore(s){
+  const o=JSON.parse(s);
+  board=o.board;turn=o.turn;lastMove=o.lastMove;moveLog=o.moveLog;capBy=o.capBy;noCap=o.noCap;
+  selected=-1;selMoves=[];gameOver=false;thinking=false;
+}
+function newGame(){
+  aiToken++;board=startBoard();turn="r";selected=-1;selMoves=[];
+  lastMove=null;history=[];moveLog=[];capBy={r:[],b:[]};noCap=0;
+  gameOver=false;thinking=false;
+  $("overlay").classList.remove("show");
+  render();
+}
+function beep(freq,dur,type){
+  if(!soundOn)return;
+  try{
+    audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||"sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(0.14,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function notation(m,piece,cap){
+  const f=i=>`${i%9+1},${((i/9)|0)+1}`;
+  return `${CH[piece.s][piece.t]}${f(m.from)}${cap?"×":"→"}${f(m.to)}`;
+}
+function doMove(m){
+  history.push(snapshot());
+  const piece=board[m.from],cap=board[m.to];
+  if(cap)capBy[piece.s].push(cap);
+  noCap=cap?0:noCap+1;
+  board[m.to]=piece;board[m.from]=null;
+  lastMove=m;selected=-1;selMoves=[];
+  moveLog.push(notation(m,piece,cap));
+  turn=opp(turn);
+  beep(cap?180:520,cap?0.16:0.07,cap?"square":"sine");
+  // end-of-game checks for side to move
+  const legal=allLegalMoves(board,turn);
+  if(legal.length===0){
+    gameOver=true;
+    const winner=opp(turn),mate=inCheck(board,turn);
+    render();
+    showOverlay((winner==="r"?"紅方勝":"黑方勝")+"！",mate?"絕殺":"困斃，無棋可走");
+    beep(880,0.3);return;
+  }
+  if(noCap>=120){
+    gameOver=true;render();showOverlay("和棋","120 步未吃子");return;
+  }
+  render();
+  if(mode==="ai"&&turn===AI&&!gameOver)scheduleAI();
+}
+function showOverlay(big,sub){
+  $("ovBig").textContent=big;$("ovSub").textContent=sub;
+  $("overlay").classList.add("show");
+}
+function scheduleAI(){
+  thinking=true;renderStatus();
+  const token=++aiToken;
+  setTimeout(()=>{
+    if(token!==aiToken||gameOver)return;
+    const m=aiPick(board,AI,diff);
+    thinking=false;
+    if(token!==aiToken)return;
+    if(m)doMove(m);else render();
+  },80);
+}
+function humanTurn(){
+  return !gameOver&&!thinking&&(mode==="2p"||turn===HUMAN);
+}
+wrap.addEventListener("pointerdown",e=>{
+  if(!humanTurn())return;
+  const r=wrap.getBoundingClientRect();
+  const gx=(e.clientX-r.left)/r.width*9-0.55;
+  const gy=(e.clientY-r.top)/r.height*10-0.55;
+  const x=Math.round(gx),y=Math.round(gy);
+  if(!inB(x,y)||Math.abs(gx-x)>0.5||Math.abs(gy-y)>0.5)return;
+  const idx=y*9+x,p=board[idx];
+  if(selected>=0&&selMoves.includes(idx)){doMove({from:selected,to:idx});return;}
+  if(p&&p.s===turn){
+    if(selected===idx){selected=-1;selMoves=[];}
+    else{selected=idx;selMoves=legalMovesFrom(board,idx);beep(700,0.04);}
+    render();return;
+  }
+  selected=-1;selMoves=[];render();
+});
+function renderStatus(){
+  let txt,cls="";
+  if(gameOver)txt="對局結束";
+  else if(thinking)txt="黑方思考中…";
+  else{
+    txt=(turn==="r"?"紅方走":"黑方走");
+    if(inCheck(board,turn)){txt+="　將軍！";cls="check";}
+  }
+  statusEl.textContent=txt;statusEl.className=cls;
+  $("undoBtn").disabled=thinking||history.length===0;
+}
+function render(){
+  wrap.querySelectorAll(".piece,.dot,.last").forEach(el=>el.remove());
+  if(lastMove)for(const i of[lastMove.from,lastMove.to]){
+    const d=document.createElement("div");d.className="last";
+    d.style.left=px(i%9)+"%";d.style.top=py((i/9)|0)+"%";wrap.appendChild(d);
+  }
+  const checkSide=!gameOver&&inCheck(board,turn)?turn:null;
+  for(let i=0;i<90;i++){
+    const p=board[i];if(!p)continue;
+    const d=document.createElement("div");
+    d.className="piece "+(p.s==="r"?"red":"black");
+    if(i===selected)d.classList.add("sel");
+    if(p.t==="K"&&p.s===checkSide)d.classList.add("incheck");
+    d.textContent=CH[p.s][p.t];
+    d.style.left=px(i%9)+"%";d.style.top=py((i/9)|0)+"%";
+    wrap.appendChild(d);
+  }
+  for(const to of selMoves){
+    const d=document.createElement("div");
+    d.className="dot"+(board[to]?" capdot":"");
+    d.style.left=px(to%9)+"%";d.style.top=py((to/9)|0)+"%";wrap.appendChild(d);
+  }
+  const capHtml=s=>`<span class="lbl">${s==="r"?"紅吃":"黑吃"}</span>`+
+    capBy[s].slice().sort((a,c)=>VAL[c.t]-VAL[a.t])
+      .map(p=>`<span class="${p.s==="r"?"r":"b"}">${CH[p.s][p.t]}</span>`).join("");
+  $("capByRed").innerHTML=capHtml("r");
+  $("capByBlack").innerHTML=capHtml("b");
+  movesEl.textContent=moveLog.map((m,i)=>`${i+1}.${m}`).join("　");
+  movesEl.scrollLeft=movesEl.scrollWidth;
+  renderStatus();
+}
+$("undoBtn").onclick=()=>{
+  if(thinking||!history.length)return;
+  aiToken++;
+  // vs AI: take back a full round so it is the human's turn again
+  let steps=(mode==="ai"&&history.length>=2&&turn===HUMAN)?2:1;
+  let snap=null;
+  while(steps-->0)snap=history.pop();
+  restore(snap);
+  $("overlay").classList.remove("show");
+  render();
+};
+$("newBtn").onclick=newGame;
+$("ovBtn").onclick=newGame;
+$("soundBtn").onclick=()=>{
+  soundOn=!soundOn;
+  $("soundBtn").textContent=soundOn?"🔊 音效":"🔇 靜音";
+  if(soundOn)beep(700,0.06);
+};
+$("modeSeg").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||b.dataset.mode===mode)return;
+  mode=b.dataset.mode;
+  document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("#diffSeg button").forEach(x=>x.disabled=mode==="2p");
+  newGame();
+});
+$("diffSeg").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  diff=+b.dataset.diff;
+  document.querySelectorAll("#diffSeg button").forEach(x=>x.classList.toggle("on",x===b));
+});
+newGame();
 </script>
 </body>
 </html>
