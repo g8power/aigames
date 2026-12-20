@@ -640,14 +640,22 @@ function fxUpdate(dt){
 }
 // ===== draw =====
 const stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.8+.4}));
+const SIL={};
+function silhouette(img,im){
+ let c=SIL[img];if(c)return c;
+ c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+ const g=c.getContext('2d');g.drawImage(im,0,0);
+ g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+ SIL[img]=c;return c;}
 function drawChar(img,x,y,h,face,flash,bob){
  const im=IMG[img];if(!im||!im.complete||!im.naturalWidth)return;
  const w=h*im.naturalWidth/im.naturalHeight;
  ctx.save();ctx.translate(x,y+bob);ctx.scale(face,1);
  ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=8;ctx.shadowOffsetY=5;
  ctx.drawImage(im,-w/2,-h/2,w,h);
- if(flash>0){ctx.globalAlpha=.3;
-  ctx.fillStyle='#fff';ctx.fillRect(-w/2,-h/2,w,h);}
+ if(flash>0){ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.globalAlpha=Math.min(.65,flash*6.5);
+  ctx.drawImage(silhouette(img,im),-w/2,-h/2,w,h);}
  ctx.restore();}
 
 // soft flame aura: layered filled teardrop silhouettes, no hard radial bars
