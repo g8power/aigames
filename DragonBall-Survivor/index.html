@@ -96,7 +96,7 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
 document.getElementById('muteBtn').textContent=muted?'🔇':'🔊';
 document.getElementById('muteBtn').onclick=e=>{e.stopPropagation();muted=!muted;localStorage.setItem('dbSurvMute',muted?'1':'0');e.target.textContent=muted?'🔇':'🔊';};
 // ===== state =====
-let state='menu',time=0,kills=0,shake=0,spawnT=0,wave=1,bossSpawned=false,boss=null;
+let state='menu',time=0,kills=0,shake=0,spawnT=0,wave=1,bossSpawned=false,boss=null,nextBossT=150;
 const P={x:0,y:0,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,moving:false,inv:0,fireT:0,
   dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
   kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,cloneLv:0,cloneT:0};
@@ -127,7 +127,7 @@ const SKILLS=[
  {id:'clone',ic:'👥',nm:'殘像分身',ds:'分身跟隨一起射氣功彈（最多3個）',max:3,apply:()=>P.cloneLv++},
  {id:'ult',ic:'🌟',nm:'元氣彈',ds:'每 18 秒全屏大傷害（升級縮短冷卻）',max:5,apply:()=>{P.ultLv++;P.ultT=Math.min(P.ultT,3);}}];
 const skillLv={};
-function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;
+function reset(){time=0;kills=0;wave=1;spawnT=0;bossSpawned=false;boss=null;nextBossT=150;
  Object.assign(P,{x:W/2,y:H/2,r:20,hp:100,maxhp:100,speed:185,lv:1,xp:0,xpNext:5,face:1,inv:0,fireT:0,
  dmg:12,rate:2.2,shots:1,pierce:0,bounce:0,crit:.05,regen:0,magnet:70,ultT:0,ultLv:0,
  kameLv:0,kameT:2,discLv:0,discT:1.5,makanLv:0,makanT:2.5,makanCharge:0,kaiLv:0,kaiT:0,cloneLv:0,cloneT:0});
@@ -168,7 +168,7 @@ function damage(e,d,crit,kx,ky){e.hp-=d;e.flash=.1;e.pop=.14;
   for(let i=0;i<e.xp;i++)gems.push({x:e.x+(Math.random()-.5)*36,y:e.y+(Math.random()-.5)*36,vx:0,vy:0});
   if(e===boss){boss=null;document.getElementById('bossWrap').style.display='none';
    floats.push({x:W/2,y:H*.35,txt:'擊敗弗利札！繼續生存！',c:'#7CFC00',t:2.6,big:1});
-   bossSpawned=false;wave+=2;sBoom();buzz(200);P.hp=Math.min(P.maxhp,P.hp+40);}
+   bossSpawned=false;nextBossT=time+90;sBoom();buzz(200);P.hp=Math.min(P.maxhp,P.hp+40);}
  }}
 const WEAPONS=[['✨','multi'],['🌊','kame'],['🪚','disc'],['🌀','makan'],['🔥','kai'],['👥','clone'],['🌟','ult']];
 function updateWeapBar(){const bar=document.getElementById('weapBar');if(!bar)return;
@@ -215,7 +215,7 @@ document.getElementById('pauseBtn').onclick=e=>{e.stopPropagation();togglePause(
 document.getElementById('resumeBtn').onclick=togglePause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')togglePause();});
 function startGame(){reset();state='play';
- for(let i=0;i<7;i++)spawnEnemy('soldier'); // 開場先來一波，不用等敵人走進來
+ for(let i=0;i<4;i++)spawnEnemy('soldier'); // 開場溫和起步，先來 4 隻熱身
  document.getElementById('startScr').classList.add('hidden');
  document.getElementById('overScr').classList.add('hidden');}
 document.getElementById('startBtn').onclick=startGame;
@@ -235,16 +235,19 @@ function update(dt){
  P.x=Math.max(24,Math.min(W-24,P.x));P.y=Math.max(IN_FRAME?158:90,Math.min(H-30,P.y));
  P.inv=Math.max(0,P.inv-dt);
  if(P.regen)P.hp=Math.min(P.maxhp,P.hp+P.regen*dt);
- // spawn
+ // spawn（開場溫和、隨波次逐步加壓：第1波約1.1秒一隻、下限5隻，第3波後才到舊版密度）
  spawnT-=dt;
- const interval=Math.max(.34,.92-wave*.07),cap=Math.min(52,14+wave*4);
- const floor=Math.min(18,7+wave*2); // 場上敵人下限，低於就加速補兵避免空場
- if(spawnT<=0&&enemies.length<cap){spawnT=enemies.length<floor?.2:interval;
+ let interval=Math.max(.38,1.24-wave*.14); // w1=1.10 w2=.96 w3=.82 w4=.68 w5=.54
+ let cap=Math.min(46,8+wave*4); // w1=12 w2=16 w3=20 w4=24 w5=28
+ const floor=Math.min(18,3+wave*2); // 場上敵人下限 w1=5 w2=7 w3=9 w4=11 w5=13
+ if(boss){interval*=1.7;cap=Math.max(floor,cap-8);} // Boss 在場時放慢補兵，避免疊加爆量
+ if(spawnT<=0&&enemies.length<cap){spawnT=enemies.length<floor?interval*.55:interval;
   let type='soldier';const r=Math.random();
   if(wave>=2&&r<.14)type='cell';else if(wave>=3&&r<.30)type='ginyu';else if(wave>=4&&r<.42)type='recoome';
-  spawnEnemy(type);if(enemies.length<floor-3)spawnEnemy('soldier');
-  if(wave>=5&&Math.random()<.4)spawnEnemy('soldier');}
- if(!bossSpawned&&time>150&&!boss)spawnBoss();
+  spawnEnemy(type);
+  if(!boss&&wave>=3&&enemies.length<floor-4)spawnEnemy('soldier');
+  if(!boss&&wave>=5&&Math.random()<.3)spawnEnemy('soldier');}
+ if(!bossSpawned&&time>=nextBossT&&!boss)spawnBoss();
  // ult
  if(P.ultLv>0){P.ultT-=dt;if(P.ultT<=0&&!ultFx){P.ultT=Math.max(9,19-P.ultLv*2);
    floats.push({x:W/2,y:H*.3,txt:'🌟 元氣彈！',c:'#7CFC00',t:1.4,big:1});buzz(150);
