@@ -2,25 +2,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>每日英語 AI v4</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="每日英語 AI">
-<style>
+<style>:root{color-scheme:dark}html{background:#000}
 *{box-sizing:border-box;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#111827;color:#f9fafb;min-height:100dvh}
-header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#6c5ce7}
+body{margin:0;background:#000;color:#f9fafb;min-height:100dvh}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#1a1a1a}
 header b{font-size:1.1rem}header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-size:1rem}
 main{max-width:480px;margin:auto;padding:16px}
-.card{background:#1f2937;border-radius:20px;padding:20px;margin-bottom:14px}
-h2{margin:0 0 8px}.muted{color:#9ca3af}.badge{display:inline-block;background:#374151;color:#c4b5fd;border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:700}
-button.big{width:100%;padding:16px;border:0;border-radius:16px;background:#6c5ce7;color:#fff;font-size:1.05rem;font-weight:800;margin-top:10px}
-button.alt{background:#374151}button:disabled{opacity:.5}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#111827;border-radius:14px;padding:12px;text-align:center}.stat b{font-size:1.4rem;display:block}
-input{width:100%;padding:15px;border-radius:12px;border:2px solid #374151;background:#111827;color:#fff;font-size:1.1rem;margin:10px 0}
-.opt{width:100%;text-align:left;padding:15px;margin:6px 0;border-radius:12px;border:2px solid #374151;background:#111827;color:#fff;font-size:1rem}
+.card{background:#121212;border-radius:20px;padding:20px;margin-bottom:14px}
+h2{margin:0 0 8px}.muted{color:#9ca3af}.badge{display:inline-block;background:#262626;color:#c4b5fd;border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:700}
+button.big{width:100%;padding:16px;border:1px solid #6c5ce7;border-radius:16px;background:#241f4d;color:#fff;font-size:1.05rem;font-weight:800;margin-top:10px}
+button.alt{background:#262626}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#000;border-radius:14px;padding:12px;text-align:center}.stat b{font-size:1.4rem;display:block}
+input{width:100%;padding:15px;border-radius:12px;border:2px solid #333;background:#000;color:#fff;font-size:1.1rem;margin:10px 0}
+.opt{width:100%;text-align:left;padding:15px;margin:6px 0;border-radius:12px;border:2px solid #333;background:#000;color:#fff;font-size:1rem}
 .opt.sel{border-color:#a29bfe}.opt.ok{border-color:#00b894;background:#064e3b}.opt.bad{border-color:#ef4444;background:#7f1d1d}
-.bar{height:8px;background:#374151;border-radius:99px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:#a29bfe;transition:.3s}
+.bar{height:8px;background:#262626;border-radius:99px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:#a29bfe;transition:.3s}
 .fb{padding:12px;border-radius:12px;margin-top:10px;font-weight:700}.fb.ok{background:#064e3b}.fb.bad{background:#7f1d1d}
-.row{display:flex;gap:10px}.row button{flex:1}.speak{background:#374151;color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:1.1rem}
+.row{display:flex;gap:10px}.row button{flex:1}.speak{background:#262626;color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:1.1rem}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;z-index:9}#modal .card{width:100%;max-width:480px;margin:auto;border-radius:20px 20px 0 0;max-height:88dvh;overflow:auto}
-label{font-size:.9rem;color:#d1d5db;font-weight:700}select{width:100%;padding:13px;border-radius:12px;background:#111827;color:#fff;border:2px solid #374151;margin:8px 0 14px}
+label{font-size:.9rem;color:#d1d5db;font-weight:700}select{width:100%;padding:13px;border-radius:12px;background:#000;color:#fff;border:2px solid #333;margin:8px 0 14px}
 .ver{text-align:center;color:#6b7280;font-size:.8rem;padding:8px}
 </style></head><body>
 <header><b>📚 每日英語 AI</b><button onclick="openSet()">⚙️ 設定</button></header>
@@ -36,7 +36,7 @@ label{font-size:.9rem;color:#d1d5db;font-weight:700}select{width:100%;padding:13
  <button class="big alt" onclick="startAI()" id="aiBtn">🤖 AI 出題（需 Key）</button>
  <button class="big alt" onclick="copyForClaude()">📋 複製進度＋錯題給 Muse</button>
  <button class="big alt" onclick="exportProgress()">💾 匯出進度檔</button>
- </div><div class="ver">版本 v4</div>
+ </div><div class="ver">版本 v5</div>
 </section>
 <section id="quiz" style="display:none">
  <div class="row" style="align-items:center"><span id="counter"></span><span style="flex:1"></span><span id="score"></span></div>
@@ -66,7 +66,7 @@ label{font-size:.9rem;color:#d1d5db;font-weight:700}select{width:100%;padding:13
 <label>匯入進度（貼上 Muse 給的進度 JSON）</label><input id="importBox" placeholder='{"level":...}'>
 <button class="big alt" onclick="importProgress()">匯入進度</button>
 <button class="big alt" onclick="if(confirm('清除所有學習紀錄？')){localStorage.removeItem('eng_v4');location.reload()}">清除紀錄</button>
-<div class="ver">版本 v4</div></div></div>
+<div class="ver">版本 v5</div></div></div>
 <script>
 const BANK={"vocab": [["apple", "蘋果", 1], ["book", "書", 1], ["water", "水", 1], ["school", "學校", 1], ["friend", "朋友", 1], ["happy", "快樂的", 1], ["morning", "早上", 1], ["family", "家人", 1], ["teacher", "老師", 1], ["student", "學生", 1], ["house", "房子", 1], ["dog", "狗", 1], ["cat", "貓", 1], ["food", "食物", 1], ["music", "音樂", 1], ["travel", "旅行", 1], ["weather", "天氣", 1], ["market", "市場", 1], ["window", "窗戶", 1], ["garden", "花園", 1], ["journey", "旅程", 2], ["improve", "改善", 2], ["decide", "決定", 2], ["prepare", "準備", 2], ["healthy", "健康的", 2], ["expensive", "昂貴的", 2], ["comfortable", "舒服的", 2], ["remember", "記得", 2], ["borrow", "借入", 2], ["arrive", "抵達", 2], ["delicious", "美味的", 2], ["exercise", "運動", 2], ["holiday", "假期", 2], ["library", "圖書館", 2], ["mountain", "山", 2], ["promise", "承諾", 2], ["quiet", "安靜的", 2], ["receive", "收到", 2], ["useful", "有用的", 2], ["village", "村莊", 2], ["achievement", "成就", 3], ["available", "可取得的", 3], ["challenge", "挑戰", 3], ["confidence", "信心", 3], ["consider", "考慮", 3], ["develop", "發展", 3], ["environment", "環境", 3], ["experience", "經驗", 3], ["government", "政府", 3], ["knowledge", "知識", 3], ["opportunity", "機會", 3], ["particular", "特定的", 3], ["responsible", "負責的", 3], ["situation", "情況", 3], ["technology", "科技", 3], ["tradition", "傳統", 3], ["valuable", "有價值的", 3], ["volunteer", "志工", 3], ["wonderful", "美好的", 3], ["advantage", "優勢", 3], ["approximately", "大約", 4], ["consequence", "後果", 4], ["demonstrate", "展示", 4], ["essential", "必要的", 4], ["frequently", "經常", 4], ["independent", "獨立的", 4], ["investigate", "調查", 4], ["negotiate", "談判", 4], ["perspective", "觀點", 4], ["significant", "重要的", 4], ["sustainable", "永續的", 4], ["efficient", "有效率的", 4], ["generous", "慷慨的", 4], ["hesitate", "猶豫", 4], ["inevitable", "不可避免的", 4], ["ambiguous", "模稜兩可的", 5], ["comprehensive", "全面的", 5], ["controversial", "有爭議的", 5], ["deteriorate", "惡化", 5], ["elaborate", "詳細的", 5], ["fluctuate", "波動", 5], ["inevitably", "不可避免地", 5], ["meticulous", "一絲不苟的", 5], ["phenomenon", "現象", 5], ["substantial", "大量的", 5]], "grammar": [["She ___ to school yesterday.", "went", ["go", "went", "gone", "going"], 1], ["I ___ a student.", "am", ["am", "is", "are", "be"], 1], ["They ___ soccer every Sunday.", "play", ["plays", "play", "playing", "played yesterday"], 1], ["He ___ like pizza.", "doesn't", ["don't", "doesn't", "isn't", "aren't"], 1], ["There ___ two cats in the room.", "are", ["is", "are", "was", "be"], 1], ["If it rains tomorrow, we ___ at home.", "will stay", ["stay", "will stay", "stayed", "stays"], 2], ["I have lived here ___ 2020.", "since", ["for", "since", "from", "at"], 2], ["The book ___ by many students.", "was read", ["read", "was read", "reads", "reading"], 2], ["She is taller ___ her sister.", "than", ["then", "than", "to", "as"], 2], ["You should ___ your homework first.", "finish", ["finishes", "finish", "finished", "finishing"], 2], ["By the time he arrived, the movie ___ already started.", "had", ["has", "had", "have", "having"], 3], ["Neither the teacher nor the students ___ in the room.", "were", ["was", "were", "is", "be"], 3], ["I wish I ___ more time.", "had", ["have", "had", "will have", "has"], 3], ["The report needs ___ by Friday.", "to be finished", ["finish", "to be finished", "finishing yesterday", "finishedly"], 3], ["Hardly ___ sat down when the phone rang.", "had I", ["I had", "had I", "did I had", "I did"], 4], ["Were it not for your help, I ___ failed.", "would have", ["will", "would have", "would", "have"], 5], ["The committee insisted that he ___ present.", "be", ["is", "be", "was being", "been"], 5]], "fix": [["He don't like pizza.", "doesn't", 1], ["She go to school every day.", "goes", 1], ["I is happy today.", "am", 1], ["They was at home yesterday.", "were", 1], ["He has went to Taipei.", "gone", 2], ["I have saw that movie.", "seen", 2], ["She is more taller than me.", "taller", 2], ["If I was you, I would study.", "were", 3], ["The informations are useful.", "information", 3], ["He suggested me to go home.", "suggested that I go", 4]]};
 const LEVELS=["","Beginner","Elementary","Intermediate","Upper-Intermediate","Advanced"];

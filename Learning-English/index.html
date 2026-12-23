@@ -3,18 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>英語學習 v2 — English Practice</title>
+<title>英語學習 v3 — English Practice</title>
 <style>
   :root {
-    --bg: #f4f1ea;
-    --card: #fffdf8;
-    --ink: #2b2b2b;
-    --muted: #7a756c;
-    --accent: #c4602f;
-    --accent-soft: #e8d9cb;
-    --line: #e3ddd2;
-    --ok: #3a7d44;
-    --bad: #c0392b;
+    color-scheme: dark;
+    --bg: #000;
+    --card: #121212;
+    --ink: #f5f5f5;
+    --muted: #a3a3a3;
+    --accent: #f59e0b;
+    --accent-soft: #262626;
+    --line: #2e2e2e;
+    --ok: #4ade80;
+    --bad: #f87171;
     --radius: 14px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -84,7 +85,7 @@
     border-radius: 10px;
     font-size: 15px;
     font-family: inherit;
-    background: #fff;
+    background: #1a1a1a;
     color: var(--ink);
   }
   textarea { resize: vertical; min-height: 48px; }
@@ -113,7 +114,7 @@
   .article { font-size: 17px; line-height: 1.9; white-space: pre-wrap; }
   .article .w { cursor: pointer; border-radius: 3px; }
   .article .w:hover { background: var(--accent-soft); }
-  .article .spoken { background: #ffe7a0; }
+  .article .spoken { background: #713f12; color:#fff; }
 
   .muted { color: var(--muted); font-size: 13px; }
   .hint { color: var(--muted); font-size: 13px; margin: 6px 0; }
@@ -123,7 +124,7 @@
   #chatLog { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
   .bubble { max-width: 85%; padding: 10px 13px; border-radius: 14px; font-size: 15px; white-space: pre-wrap; }
   .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-  .bubble.ai { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .bubble.ai { align-self: flex-start; background: #1a1a1a; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .bubble .play { cursor: pointer; font-size: 13px; opacity: .7; margin-top: 4px; display: inline-block; }
   .bubble .corr { margin-top: 6px; font-size: 13px; color: var(--accent); border-top: 1px dashed var(--accent-soft); padding-top: 5px; }
 
@@ -161,7 +162,7 @@
     background: var(--card);
     border-top: 1px solid var(--line);
     border-radius: 16px 16px 0 0;
-    box-shadow: 0 -6px 20px rgba(0,0,0,.14);
+    box-shadow: 0 -6px 20px rgba(0,0,0,.8);
     padding: 12px 16px 16px;
     transform: translateY(130%);
     transition: transform .22s ease;
@@ -181,7 +182,7 @@
 </head>
 <body>
 <header>
-  <h1>🎧 English Practice<span class="verBadge">版本 v2</span></h1>
+  <h1>🎧 English Practice<span class="verBadge">版本 v3</span></h1>
   <button class="gear" id="openSettings" title="設定">⚙️</button>
 </header>
 
@@ -384,7 +385,7 @@
 <!-- Settings modal -->
 <div class="modal-bg" id="settingsModal">
   <div class="modal">
-    <h2>⚙️ 設定 <span class="verBadge">版本 v2</span></h2>
+    <h2>⚙️ 設定 <span class="verBadge">版本 v3</span></h2>
     <div class="field">
       <label>Gemini API Key</label>
       <input id="apiKey" type="password" placeholder="貼上你的 API key" />
@@ -793,7 +794,7 @@ function clearPodHighlight() {
 function highlightPod(i) {
   clearPodHighlight();
   const e = $("pod-line-" + i);
-  if (e) { e.style.background = "#ffe7a0"; e.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  if (e) { e.style.background = "#713f12"; e.scrollIntoView({ block: "center", behavior: "smooth" }); }
 }
 function podRate() { return parseFloat($("readSpeed").value) || 0.95; }
 
@@ -1154,7 +1155,7 @@ if (!LS.key) setTimeout(openSettings, 400);
  const cp=$('copyMuse');
  if(cp) cp.onclick=async()=>{
    let vocab=[]; try{vocab=JSON.parse(localStorage.getItem('ep_vocab')||'[]')}catch(e){}
-   const lines=['【英語學習 v2 進度，請 Muse 依此出練習/講解】',
+   const lines=['【英語學習 v3 進度，請 Muse 依此出練習/講解】',
      '單字本：'+vocab.length+' 個',
      ...vocab.slice(0,50).map((x,i)=>(i+1)+'. '+(x.term||x.word||JSON.stringify(x))),
      '進度JSON：'+JSON.stringify({app:'Learning-English',version:'v2',vocabCount:vocab.length,vocab:vocab.slice(0,100),exportedAt:new Date().toISOString()})];

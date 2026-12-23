@@ -3,27 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>俄羅斯方塊</title>
+<title>俄羅斯方塊 v2</title>
 <style>
 :root{--bg:#14141e;--panel:#23232f;--panel2:#2c2c3a;--text:#f2f2f7;--muted:#9a9ab0;--gold:#ffd700;--btn:#35354a;--btnA:#55557a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#26263c 0%,var(--bg) 60%);color:var(--text);
  font-family:'Segoe UI','Noto Sans TC',system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
- display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
-header{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;padding:6px 2px}
+ display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 4px env(safe-area-inset-bottom)}
+header{width:100%;max-width:640px;display:flex;align-items:center;justify-content:space-between;padding:6px 2px}
 h1{font-size:19px;margin:0;letter-spacing:2px;color:var(--gold);text-shadow:0 2px 8px rgba(255,215,0,.35)}
 .hbtns{display:flex;gap:8px}
 .hbtn{background:var(--btn);color:#fff;border:1px solid #4a4a66;border-radius:10px;padding:7px 12px;font-size:15px;cursor:pointer}
 .hbtn:active{background:var(--btnA)}
-#main{display:flex;gap:8px;align-items:flex-start;justify-content:center;width:100%;max-width:520px;flex:1;min-height:0}
-.side{display:flex;flex-direction:column;gap:8px;width:84px;flex:none}
-.panel{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid #3c3c52;border-radius:12px;padding:7px 6px;
+#main{display:flex;gap:6px;align-items:flex-start;justify-content:center;width:100%;max-width:640px;flex:1;min-height:0}
+.side{display:flex;flex-direction:column;gap:6px;width:62px;flex:none}
+.panel{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid #3c3c52;border-radius:10px;padding:5px 3px;
  box-shadow:0 4px 14px rgba(0,0,0,.45);text-align:center}
 .panel .t{font-size:11px;letter-spacing:2px;color:var(--muted);margin-bottom:4px}
 .panel canvas{display:block;margin:0 auto}
 .stat{margin:5px 0}.stat .l{font-size:11px;color:var(--muted);display:block}
-.stat .v{font-size:17px;font-weight:800;color:var(--gold);display:block;line-height:1.15}
+.stat .v{font-size:15px;word-break:break-all;font-weight:800;color:var(--gold);display:block;line-height:1.15}
 .stat .v.white{color:#fff}
 #wrap{position:relative;flex:none;border:2px solid #4a4a66;border-radius:10px;overflow:hidden;background:#0a0a12;
  box-shadow:0 10px 34px rgba(0,0,0,.65),0 0 0 4px rgba(255,215,0,.05)}
@@ -38,9 +38,9 @@ canvas#game{display:block}
 #overlay .rec{color:var(--gold);font-weight:800}
 #overlay button{margin-top:16px;padding:13px 38px;font-size:18px;font-weight:800;border:none;border-radius:999px;cursor:pointer;
  background:linear-gradient(180deg,#ffe45e,#ffb300);color:#4a3200;box-shadow:0 6px 18px rgba(255,179,0,.4)}
-#controls{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;max-width:520px;padding:8px 0 4px}
+#controls{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%;max-width:640px;padding:6px 0 2px}
 .cbtn{background:linear-gradient(160deg,#3d3d58,#2a2a3c);border:1px solid #50506e;border-radius:14px;color:#fff;
- font-size:22px;padding:14px 0;text-align:center;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.15)}
+ font-size:22px;padding:11px 0;text-align:center;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.15)}
 .cbtn small{display:block;font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:1px}
 .cbtn.on{background:var(--btnA);transform:scale(.96)}
 .cbtn.gold{color:var(--gold)}
@@ -52,14 +52,14 @@ canvas#game{display:block}
 </head>
 <body>
 <div id="rotate">📱 請將手機轉為直式<br>俄羅斯方塊是直式操作遊戲</div>
-<header><h1>俄羅斯方塊</h1><div class="hbtns">
+<header><h1>俄羅斯方塊 <span style="font-size:12px;color:#9a9ab0;letter-spacing:0">版本 v2</span></h1><div class="hbtns">
 <button class="hbtn" id="btn-sound" aria-label="音效">🔊</button>
 <button class="hbtn" id="btn-pause" aria-label="暫停">⏸</button>
 <button class="hbtn" id="btn-restart" aria-label="重玩">↻</button></div></header>
 
 <div id="main">
   <div class="side">
-    <div class="panel"><div class="t">HOLD</div><canvas id="hold" width="72" height="60"></canvas></div>
+    <div class="panel"><div class="t">HOLD</div><canvas id="hold" width="54" height="46"></canvas></div>
     <div class="panel">
       <div class="stat"><span class="l">分數</span><span class="v" id="score">0</span></div>
       <div class="stat"><span class="l">最高分</span><span class="v white" id="best">0</span></div>
@@ -73,7 +73,7 @@ canvas#game{display:block}
     <div id="overlay"><h2 id="ov-title">遊戲結束</h2><div id="ov-body"></div><button id="ov-btn">再來一局</button></div>
   </div>
   <div class="side">
-    <div class="panel"><div class="t">NEXT</div><canvas id="next" width="72" height="180"></canvas></div>
+    <div class="panel"><div class="t">NEXT</div><canvas id="next" width="54" height="150"></canvas></div>
   </div>
 </div>
 
@@ -105,7 +105,7 @@ const holdCv=document.getElementById('hold'), nextCv=document.getElementById('ne
 let CELL=24, DPR=1;
 function fit(){
   const main=document.getElementById('main'), ctr=document.getElementById('controls');
-  const availH=main.clientHeight, availW=main.clientWidth-84*2-16-8;
+  const sideW=document.querySelector('.side').clientWidth; const availH=main.clientHeight, availW=main.clientWidth-sideW*2-12-4;
   CELL=Math.max(14,Math.floor(Math.min(availW/COLS,availH/ROWS)));
   DPR=Math.min(2,window.devicePixelRatio||1);
   cv.width=COLS*CELL*DPR; cv.height=ROWS*CELL*DPR;
