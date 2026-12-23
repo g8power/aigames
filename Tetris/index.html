@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>俄羅斯方塊 v2</title>
+<title>俄羅斯方塊 v3</title>
 <style>
 :root{--bg:#14141e;--panel:#23232f;--panel2:#2c2c3a;--text:#f2f2f7;--muted:#9a9ab0;--gold:#ffd700;--btn:#35354a;--btnA:#55557a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -52,7 +52,7 @@ canvas#game{display:block}
 </head>
 <body>
 <div id="rotate">📱 請將手機轉為直式<br>俄羅斯方塊是直式操作遊戲</div>
-<header><h1>俄羅斯方塊 <span style="font-size:12px;color:#9a9ab0;letter-spacing:0">版本 v2</span></h1><div class="hbtns">
+<header><h1>俄羅斯方塊 <span style="font-size:12px;color:#9a9ab0;letter-spacing:0">版本 v3</span></h1><div class="hbtns">
 <button class="hbtn" id="btn-sound" aria-label="音效">🔊</button>
 <button class="hbtn" id="btn-pause" aria-label="暫停">⏸</button>
 <button class="hbtn" id="btn-restart" aria-label="重玩">↻</button></div></header>
@@ -206,7 +206,14 @@ function lockPiece(){
   SFX.lock(); canHold=true;
   clearRows=[];
   for(let y=0;y<ROWS+BUF;y++) if(arena[y].every(v=>v))clearRows.push(y);
-  if(clearRows.length){ state='clear'; clearT=0; spawnParticles(clearRows); scoreClear(clearRows.length,tspin); }
+  if(clearRows.length){ spawnParticles(clearRows); scoreClear(clearRows.length,tspin);
+    /* 立即消除滿行，不等動畫；先由下往上全刪再補空行，
+       逐行 splice+unshift 會移位刪錯行，滿行殘留到下一塊才消 */
+    const cleared=clearRows.length;
+    clearRows.sort((a,b)=>b-a).forEach(y=>arena.splice(y,1));
+    for(let i=0;i<cleared;i++)arena.unshift(new Array(COLS).fill(null));
+    clearRows=[]; state='play';
+    spawn(queue.shift()); queue.push(nextType()); drawSide(); }
   else{ combo=-1; if(tspin){addScore(400,'T-SPIN');SFX.tspin();}
     spawn(queue.shift()); queue.push(nextType()); drawSide(); }
   updateUI();
@@ -231,7 +238,9 @@ function scoreClear(n,tspin){
   if(nl>level){ level=nl; SFX.level(); setTimeout(()=>toast('LEVEL '+level,''),combo>0?1300:650); }
 }
 function finishClear(){
-  clearRows.sort((a,b)=>b-a).forEach(y=>{arena.splice(y,1);arena.unshift(new Array(COLS).fill(null));});
+  const cleared=clearRows.length;
+  clearRows.sort((a,b)=>b-a).forEach(y=>arena.splice(y,1));
+  for(let i=0;i<cleared;i++)arena.unshift(new Array(COLS).fill(null));
   clearRows=[]; state='play';
   spawn(queue.shift()); queue.push(nextType()); drawSide(); updateUI();
 }
