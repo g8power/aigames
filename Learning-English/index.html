@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>English Practice — 個人英文練習</title>
+<title>英語學習 v2 — English Practice</title>
 <style>
   :root {
     --bg: #f4f1ea;
@@ -172,17 +172,22 @@
   #transSheet .ts-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   #transSheet .ts-term { font-size: 17px; font-weight: 700; color: var(--accent); word-break: break-word; }
   #transSheet .ts-body { font-size: 15px; line-height: 1.7; white-space: pre-wrap; }
+
+.verBadge{display:inline-block;background:#f59e0b;color:#111;font-weight:800;border-radius:999px;padding:2px 10px;font-size:.8rem;margin-left:8px;vertical-align:middle}
+.museBar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.museBar button{flex:1;min-width:140px;min-height:48px}
+@media(max-width:640px){body{font-size:16px}.btn{min-height:48px}textarea,input,select{font-size:16px}}
 </style>
 </head>
 <body>
 <header>
-  <h1>🎧 English Practice</h1>
+  <h1>🎧 English Practice<span class="verBadge">版本 v2</span></h1>
   <button class="gear" id="openSettings" title="設定">⚙️</button>
 </header>
 
 <main>
   <!-- READING -->
-  <section class="view active" id="view-read">
+  <div class="museBar"><button class="btn" id="copyMuse">📋 複製進度＋單字給 Muse</button><button class="btn ghost" id="offlineArticle">📖 離線文章（免 Key）</button><button class="btn ghost" id="reviewVocab">⭐ 複習單字本</button></div><div class="hint" id="museHint"></div><section class="view active" id="view-read">
     <div class="card">
       <div class="field">
         <label>文章來源 Source</label>
@@ -379,7 +384,7 @@
 <!-- Settings modal -->
 <div class="modal-bg" id="settingsModal">
   <div class="modal">
-    <h2>⚙️ 設定</h2>
+    <h2>⚙️ 設定 <span class="verBadge">版本 v2</span></h2>
     <div class="field">
       <label>Gemini API Key</label>
       <input id="apiKey" type="password" placeholder="貼上你的 API key" />
@@ -1121,6 +1126,43 @@ $("speakMic").onclick = function () {
 
 /* ---------- First-run ---------- */
 if (!LS.key) setTimeout(openSettings, 400);
+</script>
+
+<script>
+// v2 enhancements: offline article, vocab review, copy progress to Muse (never includes API key)
+(function(){
+ const $=id=>document.getElementById(id);
+ const articles=[
+  "Learning English a little every day is better than studying for hours once a week. When you read a short article, listen to it, and say the sentences out loud, your brain connects sound, meaning, and memory. Do not worry about making mistakes. Mistakes show you exactly what to practice next. Keep a small notebook of useful words, review them after one day, three days, and seven days, and try to use each word in your own sentence. Small steps, repeated often, become real progress.",
+  "Traveling by train is one of the easiest ways to see a new place. You can watch the city slowly change into mountains and fields, and you do not need to worry about traffic. Many travelers bring a book, a bottle of water, and a small snack. If you miss your stop, stay calm and ask the staff for help. Most people are happy to help, especially when you smile and speak slowly. A simple question can start a friendly conversation.",
+  "Good sleep helps your body and your mind. When you sleep well, you remember new words more easily and you feel more patient during the day. Try to put your phone away thirty minutes before bed, keep your room dark and quiet, and wake up at the same time every morning. Coffee is fine in the morning, but too much coffee late in the day can make it hard to fall asleep. Rest is also part of learning."
+ ];
+ let ai=0;
+ const off=$('offlineArticle');
+ if(off) off.onclick=()=>{ const text=articles[ai++%articles.length];
+   const card=$('articleCard'), box=$('articleText');
+   if(card&&box){card.style.display='block'; box.textContent=text; card.scrollIntoView({behavior:'smooth'});}
+   const h=$('museHint'); if(h)h.textContent='離線文章已載入，可按「從頭唸」聽力練習，點選單字收藏。';
+   try{localStorage.setItem('ep_last_offline',String(Date.now()));}catch(e){}
+ };
+ const rv=$('reviewVocab');
+ if(rv) rv.onclick=()=>{ document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+   const v=$('view-vocab'); if(v)v.classList.add('active');
+   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view==='vocab'));
+   if(typeof renderVocab==='function') renderVocab(true);
+ };
+ const cp=$('copyMuse');
+ if(cp) cp.onclick=async()=>{
+   let vocab=[]; try{vocab=JSON.parse(localStorage.getItem('ep_vocab')||'[]')}catch(e){}
+   const lines=['【英語學習 v2 進度，請 Muse 依此出練習/講解】',
+     '單字本：'+vocab.length+' 個',
+     ...vocab.slice(0,50).map((x,i)=>(i+1)+'. '+(x.term||x.word||JSON.stringify(x))),
+     '進度JSON：'+JSON.stringify({app:'Learning-English',version:'v2',vocabCount:vocab.length,vocab:vocab.slice(0,100),exportedAt:new Date().toISOString()})];
+   const text=lines.join('\n');
+   try{await navigator.clipboard.writeText(text); $('museHint').textContent='已複製，貼到 Muse 對話即可（不含 API Key）。';}
+   catch(e){ prompt('複製以下內容給 Muse：',text); }
+ };
+})();
 </script>
 </body>
 </html>

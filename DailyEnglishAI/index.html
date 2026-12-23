@@ -1,531 +1,149 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>AI 英語教練 v3.1</title>
-    <style>
-        :root {
-            --primary: #6c5ce7;
-            --secondary: #a29bfe;
-            --success: #00b894;
-            --danger: #d63031;
-            --bg: #f5f6fa;
-            --card: #ffffff;
-            --text: #2d3436;
-        }
-
-        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-
-        body {
-            margin: 0; padding: 0; background-color: var(--bg); color: var(--text);
-            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
-        }
-
-        header {
-            background: var(--primary); color: white; padding: 15px; text-align: center;
-            font-size: 1.1rem; font-weight: bold; flex-shrink: 0;
-            display: flex; justify-content: space-between; align-items: center;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-        
-        #settings-btn { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: white; padding: 0 10px;}
-
-        #app { flex: 1; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow-y: auto; }
-
-        .card {
-            background: var(--card); border-radius: 20px; padding: 25px; width: 100%; max-width: 450px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.08); text-align: center; animation: fadeIn 0.4s ease;
-            position: relative; display: flex; flex-direction: column; align-items: center;
-        }
-
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
-
-        h2 { margin: 0 0 10px 0; color: var(--primary); }
-        p { color: #636e72; line-height: 1.6; }
-
-        /* Inputs */
-        input[type="text"], input[type="password"] {
-            width: 100%; padding: 15px; border: 2px solid #dfe6e9; border-radius: 12px; 
-            font-size: 1.1rem; margin: 10px 0; outline: none; transition: 0.3s;
-            background: #fdfdfd;
-        }
-        input:focus { border-color: var(--primary); background: #fff; }
-
-        /* Buttons */
-        button.action-btn {
-            background: var(--primary); color: white; border: none; padding: 15px; border-radius: 50px;
-            font-size: 1rem; cursor: pointer; width: 100%; font-weight: bold; margin-top: 10px;
-            transition: transform 0.1s, background 0.2s;
-            box-shadow: 0 4px 6px rgba(108, 92, 231, 0.2);
-        }
-        button.action-btn:active { transform: scale(0.98); }
-        button.secondary { background: #b2bec3; box-shadow: none; color: #2d3436; }
-        button.info-btn { background: #0984e3; box-shadow: 0 4px 6px rgba(9, 132, 227, 0.2); }
-        
-        /* Multiple Choice Buttons */
-        .options-grid {
-            display: grid; grid-template-columns: 1fr; gap: 10px; width: 100%; margin: 15px 0;
-        }
-        .option-btn {
-            background: white; border: 2px solid #dfe6e9; padding: 15px; border-radius: 12px;
-            font-size: 1rem; cursor: pointer; text-align: left; transition: 0.2s; color: #2d3436;
-        }
-        .option-btn:hover { border-color: var(--secondary); background: #f8f9fa; }
-        .option-btn.selected { border-color: var(--primary); background: #eef2ff; color: var(--primary); font-weight: bold; }
-        .option-btn.correct { border-color: var(--success); background: #e6fffa; color: var(--success); }
-        .option-btn.wrong { border-color: var(--danger); background: #fff5f5; color: var(--danger); }
-
-        /* Loader */
-        .loader {
-            border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%;
-            width: 35px; height: 35px; animation: spin 1s linear infinite; margin: 20px auto; display: none;
-        }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-
-        /* Components */
-        .badge { display: inline-block; padding: 6px 12px; border-radius: 20px; font-size: 0.75rem; margin-bottom: 15px; background: #eef2ff; color: var(--primary); font-weight: bold; letter-spacing: 0.5px; text-transform: uppercase;}
-        .feedback { margin-top: 15px; font-weight: bold; min-height: 24px; padding: 10px; border-radius: 8px; width: 100%; }
-        .feedback.correct { background: #e6fffa; color: var(--success); }
-        .feedback.wrong { background: #fff5f5; color: var(--danger); }
-        
-        .screen { display: none; width: 100%; flex-direction: column; align-items: center; }
-        .active { display: flex; }
-        
-        .progress-bar-bg { width: 100%; background: #dfe6e9; height: 6px; border-radius: 3px; margin-bottom: 20px; overflow: hidden;}
-        .progress-bar-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s ease; }
-        
-        /* Mic Button */
-        button.mic-btn {
-            background: white; border: 2px solid #dfe6e9; width: 60px; height: 60px; border-radius: 50%; 
-            margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; cursor: pointer;
-            transition: 0.2s; color: #636e72;
-        }
-        button.mic-btn.listening { background: #ff7675; border-color: #ff7675; color: white; animation: pulse 1.5s infinite; }
-        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 118, 117, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(255, 118, 117, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 118, 117, 0); } }
-
-        /* API Modal */
-        #api-modal {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px);
-            display: none; justify-content: center; align-items: center; z-index: 100;
-        }
-        .modal-content { max-height: 85vh; overflow-y: auto; text-align: left; }
-        
-        /* Model List Box */
-        pre { background: #eee; padding: 10px; border-radius: 8px; text-align: left; font-size: 0.85rem; overflow-x: auto; white-space: pre-wrap; color: #333; border: 1px solid #ccc; margin-top: 5px; max-height: 150px; overflow-y: auto;}
-    </style>
-</head>
-<body>
-
-<header>
-    <span>Daily English AI v3.1</span>
-    <button id="settings-btn" onclick="openApiModal()">⚙️</button>
-</header>
-
-<div id="api-modal">
-    <div class="card modal-content">
-        <h3 style="margin-top:0;">設定 (Settings)</h3>
-        
-        <label style="font-size:0.9rem; font-weight:bold;">1. API Key:</label>
-        <input type="password" id="api-key-input" placeholder="貼上 Google Gemini API Key...">
-        
-        <label style="font-size:0.9rem; font-weight:bold; margin-top:10px;">2. Model Name:</label>
-        <input type="text" id="model-name-input" value="gemini-2.0-flash-exp">
-        
-        <button class="action-btn info-btn" onclick="checkAvailableModels()" style="margin-bottom: 5px;">🔍 檢查可用模型 (List Models)</button>
-        <div id="model-list-result" style="display:none; width:100%;">
-            <pre id="model-list-text"></pre>
-        </div>
-
-        <div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 15px; width: 100%;">
-            <button class="action-btn" onclick="saveSettings()">儲存 (Save)</button>
-            <button class="action-btn secondary" onclick="closeApiModal()">取消 (Cancel)</button>
-        </div>
-    </div>
-</div>
-
-<div id="app">
-    <div id="screen-home" class="screen active card">
-        <h2>👋 Welcome!</h2>
-        <div class="badge" id="level-display">Level: Beginner</div>
-        <p>今日挑戰：<b>20 個多元題型</b><br>包含單字、文法、改錯與情境對話。</p>
-        
-        <div class="loader" id="ai-loader"></div>
-        <p id="loading-text" style="display:none; font-size:0.9rem; color:#666;">AI 正在設計題庫中...</p>
-
-        <div style="width: 100%; margin: 15px 0; background: #f1f2f6; padding: 15px; border-radius: 12px; font-size: 0.9rem; text-align:left;">
-            <strong>📊 學習數據:</strong> <br>
-            <span id="last-log" style="color:#636e72;">尚無紀錄</span>
-        </div>
-
-        <button onclick="startQuiz()" id="start-btn" class="action-btn">🚀 開始今日特訓</button>
-    </div>
-
-    <div id="screen-quiz" class="screen" style="display:none;">
-        <div style="display:flex; justify-content:space-between; width:100%; max-width:450px; color:#636e72; font-size:0.9rem; margin-bottom:8px;">
-            <span id="q-counter">Q: 1/20</span>
-            <span id="score-display">Score: 0</span>
-        </div>
-        <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-bar"></div></div>
-
-        <div class="card">
-            <div class="badge" id="q-type">TYPE</div>
-            
-            <h3 id="q-text" style="font-size: 1.25rem; margin: 10px 0 25px 0; line-height: 1.4;">Question...</h3>
-            
-            <div id="input-area" style="width:100%;">
-                <input type="text" id="answer-input" placeholder="Type answer..." autocomplete="off">
-                <div style="display:flex; justify-content:center; gap:15px;">
-                    <button class="mic-btn" id="mic-btn" onclick="toggleSpeech()">🎤</button>
-                </div>
-            </div>
-
-            <div id="choice-area" class="options-grid" style="display:none;">
-                </div>
-
-            <div id="feedback-msg" class="feedback" style="display:none;"></div>
-
-            <button onclick="submitAnswer()" id="submit-btn" class="action-btn">送出 (Submit)</button>
-            <button onclick="nextQuestion()" id="next-btn" class="action-btn secondary" style="display:none;">下一題 (Next)</button>
-        </div>
-    </div>
-
-    <div id="screen-result" class="screen card" style="display:none;">
-        <h2>🎉 完成挑戰！</h2>
-        <h1 id="final-score" style="color: var(--primary); font-size: 3.5rem; margin: 10px 0;">0</h1>
-        <p id="level-adjustment-msg">Analyzing performance...</p>
-        <button onclick="goHome()" class="action-btn">回首頁</button>
-    </div>
-</div>
-
+<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>每日英語 AI v4</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="每日英語 AI">
+<style>
+*{box-sizing:border-box;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#111827;color:#f9fafb;min-height:100dvh}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#6c5ce7}
+header b{font-size:1.1rem}header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-size:1rem}
+main{max-width:480px;margin:auto;padding:16px}
+.card{background:#1f2937;border-radius:20px;padding:20px;margin-bottom:14px}
+h2{margin:0 0 8px}.muted{color:#9ca3af}.badge{display:inline-block;background:#374151;color:#c4b5fd;border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:700}
+button.big{width:100%;padding:16px;border:0;border-radius:16px;background:#6c5ce7;color:#fff;font-size:1.05rem;font-weight:800;margin-top:10px}
+button.alt{background:#374151}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#111827;border-radius:14px;padding:12px;text-align:center}.stat b{font-size:1.4rem;display:block}
+input{width:100%;padding:15px;border-radius:12px;border:2px solid #374151;background:#111827;color:#fff;font-size:1.1rem;margin:10px 0}
+.opt{width:100%;text-align:left;padding:15px;margin:6px 0;border-radius:12px;border:2px solid #374151;background:#111827;color:#fff;font-size:1rem}
+.opt.sel{border-color:#a29bfe}.opt.ok{border-color:#00b894;background:#064e3b}.opt.bad{border-color:#ef4444;background:#7f1d1d}
+.bar{height:8px;background:#374151;border-radius:99px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:#a29bfe;transition:.3s}
+.fb{padding:12px;border-radius:12px;margin-top:10px;font-weight:700}.fb.ok{background:#064e3b}.fb.bad{background:#7f1d1d}
+.row{display:flex;gap:10px}.row button{flex:1}.speak{background:#374151;color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:1.1rem}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;z-index:9}#modal .card{width:100%;max-width:480px;margin:auto;border-radius:20px 20px 0 0;max-height:88dvh;overflow:auto}
+label{font-size:.9rem;color:#d1d5db;font-weight:700}select{width:100%;padding:13px;border-radius:12px;background:#111827;color:#fff;border:2px solid #374151;margin:8px 0 14px}
+.ver{text-align:center;color:#6b7280;font-size:.8rem;padding:8px}
+</style></head><body>
+<header><b>📚 每日英語 AI</b><button onclick="openSet()">⚙️ 設定</button></header>
+<main>
+<section id="home">
+ <div class="card"><h2>今日特訓</h2><span class="badge" id="levelBadge"></span>
+ <p class="muted">20 題：單字、文法、改錯、聽力。免 API Key，內建題庫直接玩。</p>
+ <div class="grid"><div class="stat"><b id="streak">0</b>連續天數</div><div class="stat"><b id="due">0</b>待複習錯題</div><div class="stat"><b id="done">0</b>累計答對</div><div class="stat"><b id="last">-</b>上次分數</div></div>
+ <button class="big" id="resumeBtn" onclick="resume()" style="display:none">▶️ 繼續上次（<span id="resumeInfo"></span>）</button>
+ <button class="big" onclick="start('mix')">🚀 開始 20 題</button>
+ <button class="big alt" onclick="start('review')" id="reviewBtn">🔁 複習錯題</button>
+ <button class="big alt" onclick="start('listen')">🎧 聽力專練 10 題</button>
+ <button class="big alt" onclick="startAI()" id="aiBtn">🤖 AI 出題（需 Key）</button>
+ <button class="big alt" onclick="copyForClaude()">📋 複製進度＋錯題給 Muse</button>
+ <button class="big alt" onclick="exportProgress()">💾 匯出進度檔</button>
+ </div><div class="ver">版本 v4</div>
+</section>
+<section id="quiz" style="display:none">
+ <div class="row" style="align-items:center"><span id="counter"></span><span style="flex:1"></span><span id="score"></span></div>
+ <div class="bar"><i id="prog"></i></div>
+ <div class="card"><span class="badge" id="qtype"></span>
+ <h2 id="qtext" style="margin-top:14px;line-height:1.5"></h2>
+ <button class="speak" id="speakBtn" onclick="speakQ()">🔊 朗讀</button>
+ <div id="choices"></div>
+ <div id="inputArea"><input id="ans" placeholder="Type answer..." autocomplete="off" autocapitalize="off">
+ <button class="speak" onclick="toggleMic()" id="micBtn">🎤 說答案</button></div>
+ <div id="fb" class="fb" style="display:none"></div>
+ <button class="big" id="submitBtn" onclick="submit()">送出</button>
+ <button class="big alt" id="nextBtn" onclick="next()" style="display:none">下一題 →</button>
+ <button class="big alt" onclick="quit()">暫停回首頁（進度保存）</button></div>
+</section>
+<section id="result" style="display:none"><div class="card" style="text-align:center">
+ <h2>🎉 完成</h2><div style="font-size:3.5rem;font-weight:900;color:#a29bfe" id="final"></div>
+ <p id="levelMsg" class="muted"></p><div id="wrongList" style="text-align:left"></div>
+ <button class="big" onclick="goHome()">回首頁</button></div></section>
+</main>
+<div id="modal"><div class="card"><h2>⚙️ 設定</h2>
+<label>每日題數</label><select id="setCount"><option>10</option><option selected>20</option><option>30</option></select>
+<label>朗讀速度</label><select id="setRate"><option value="0.75">慢</option><option value="0.9" selected>正常</option><option value="1.05">快</option></select>
+<label>Gemini API Key（選配，AI 出題用）</label><input type="password" id="apiKey" placeholder="不填也能玩內建題庫">
+<label>Model</label><input id="model" value="gemini-2.0-flash-exp">
+<button class="big" onclick="saveSet()">儲存</button><button class="big alt" onclick="closeSet()">取消</button>
+<label>匯入進度（貼上 Muse 給的進度 JSON）</label><input id="importBox" placeholder='{"level":...}'>
+<button class="big alt" onclick="importProgress()">匯入進度</button>
+<button class="big alt" onclick="if(confirm('清除所有學習紀錄？')){localStorage.removeItem('eng_v4');location.reload()}">清除紀錄</button>
+<div class="ver">版本 v4</div></div></div>
 <script>
-    // --- Configuration ---
-    const TOTAL_QUESTIONS = 20;
-    let apiKey = localStorage.getItem('gemini_api_key') || '';
-    let modelName = localStorage.getItem('gemini_model_name') || 'gemini-2.0-flash-exp';
+const BANK={"vocab": [["apple", "蘋果", 1], ["book", "書", 1], ["water", "水", 1], ["school", "學校", 1], ["friend", "朋友", 1], ["happy", "快樂的", 1], ["morning", "早上", 1], ["family", "家人", 1], ["teacher", "老師", 1], ["student", "學生", 1], ["house", "房子", 1], ["dog", "狗", 1], ["cat", "貓", 1], ["food", "食物", 1], ["music", "音樂", 1], ["travel", "旅行", 1], ["weather", "天氣", 1], ["market", "市場", 1], ["window", "窗戶", 1], ["garden", "花園", 1], ["journey", "旅程", 2], ["improve", "改善", 2], ["decide", "決定", 2], ["prepare", "準備", 2], ["healthy", "健康的", 2], ["expensive", "昂貴的", 2], ["comfortable", "舒服的", 2], ["remember", "記得", 2], ["borrow", "借入", 2], ["arrive", "抵達", 2], ["delicious", "美味的", 2], ["exercise", "運動", 2], ["holiday", "假期", 2], ["library", "圖書館", 2], ["mountain", "山", 2], ["promise", "承諾", 2], ["quiet", "安靜的", 2], ["receive", "收到", 2], ["useful", "有用的", 2], ["village", "村莊", 2], ["achievement", "成就", 3], ["available", "可取得的", 3], ["challenge", "挑戰", 3], ["confidence", "信心", 3], ["consider", "考慮", 3], ["develop", "發展", 3], ["environment", "環境", 3], ["experience", "經驗", 3], ["government", "政府", 3], ["knowledge", "知識", 3], ["opportunity", "機會", 3], ["particular", "特定的", 3], ["responsible", "負責的", 3], ["situation", "情況", 3], ["technology", "科技", 3], ["tradition", "傳統", 3], ["valuable", "有價值的", 3], ["volunteer", "志工", 3], ["wonderful", "美好的", 3], ["advantage", "優勢", 3], ["approximately", "大約", 4], ["consequence", "後果", 4], ["demonstrate", "展示", 4], ["essential", "必要的", 4], ["frequently", "經常", 4], ["independent", "獨立的", 4], ["investigate", "調查", 4], ["negotiate", "談判", 4], ["perspective", "觀點", 4], ["significant", "重要的", 4], ["sustainable", "永續的", 4], ["efficient", "有效率的", 4], ["generous", "慷慨的", 4], ["hesitate", "猶豫", 4], ["inevitable", "不可避免的", 4], ["ambiguous", "模稜兩可的", 5], ["comprehensive", "全面的", 5], ["controversial", "有爭議的", 5], ["deteriorate", "惡化", 5], ["elaborate", "詳細的", 5], ["fluctuate", "波動", 5], ["inevitably", "不可避免地", 5], ["meticulous", "一絲不苟的", 5], ["phenomenon", "現象", 5], ["substantial", "大量的", 5]], "grammar": [["She ___ to school yesterday.", "went", ["go", "went", "gone", "going"], 1], ["I ___ a student.", "am", ["am", "is", "are", "be"], 1], ["They ___ soccer every Sunday.", "play", ["plays", "play", "playing", "played yesterday"], 1], ["He ___ like pizza.", "doesn't", ["don't", "doesn't", "isn't", "aren't"], 1], ["There ___ two cats in the room.", "are", ["is", "are", "was", "be"], 1], ["If it rains tomorrow, we ___ at home.", "will stay", ["stay", "will stay", "stayed", "stays"], 2], ["I have lived here ___ 2020.", "since", ["for", "since", "from", "at"], 2], ["The book ___ by many students.", "was read", ["read", "was read", "reads", "reading"], 2], ["She is taller ___ her sister.", "than", ["then", "than", "to", "as"], 2], ["You should ___ your homework first.", "finish", ["finishes", "finish", "finished", "finishing"], 2], ["By the time he arrived, the movie ___ already started.", "had", ["has", "had", "have", "having"], 3], ["Neither the teacher nor the students ___ in the room.", "were", ["was", "were", "is", "be"], 3], ["I wish I ___ more time.", "had", ["have", "had", "will have", "has"], 3], ["The report needs ___ by Friday.", "to be finished", ["finish", "to be finished", "finishing yesterday", "finishedly"], 3], ["Hardly ___ sat down when the phone rang.", "had I", ["I had", "had I", "did I had", "I did"], 4], ["Were it not for your help, I ___ failed.", "would have", ["will", "would have", "would", "have"], 5], ["The committee insisted that he ___ present.", "be", ["is", "be", "was being", "been"], 5]], "fix": [["He don't like pizza.", "doesn't", 1], ["She go to school every day.", "goes", 1], ["I is happy today.", "am", 1], ["They was at home yesterday.", "were", 1], ["He has went to Taipei.", "gone", 2], ["I have saw that movie.", "seen", 2], ["She is more taller than me.", "taller", 2], ["If I was you, I would study.", "were", 3], ["The informations are useful.", "information", 3], ["He suggested me to go home.", "suggested that I go", 4]]};
+const LEVELS=["","Beginner","Elementary","Intermediate","Upper-Intermediate","Advanced"];
+let S=JSON.parse(localStorage.getItem('eng_v4')||'null')||{level:1,history:[],wrong:{},streak:0,lastDay:'',totalCorrect:0,session:null};
+let cfg=JSON.parse(localStorage.getItem('eng_cfg')||'{}');cfg.count=cfg.count||20;cfg.rate=cfg.rate||0.9;
+let apiKey=localStorage.getItem('gemini_api_key')||'',modelName=localStorage.getItem('gemini_model_name')||'gemini-2.0-flash-exp';
+let cur=null,sel=null;
+const $=id=>document.getElementById(id),shuffle=a=>a.sort(()=>Math.random()-.5),pick=a=>a[Math.floor(Math.random()*a.length)];
+function save(){localStorage.setItem('eng_v4',JSON.stringify(S))}
+function dueList(){const now=Date.now();return Object.values(S.wrong).filter(w=>w.due<=now)}
+function home(){ $('levelBadge').textContent=`Level ${S.level} ${LEVELS[S.level]}`;$('streak').textContent=S.streak;$('due').textContent=dueList().length;$('done').textContent=S.totalCorrect;
+ $('last').textContent=S.history.length?S.history[S.history.length-1].score+'%':'-';
+ $('reviewBtn').disabled=!Object.keys(S.wrong).length;$('aiBtn').textContent=apiKey?'🤖 AI 出題':'🤖 AI 出題（先到設定填 Key）';
+ if(S.session&&S.session.idx<S.session.qs.length){$('resumeBtn').style.display='block';$('resumeInfo').textContent=`第 ${S.session.idx+1}/${S.session.qs.length} 題`}else $('resumeBtn').style.display='none';}
+function show(id){['home','quiz','result'].forEach(x=>$(x).style.display=x===id?'block':'none');if(id==='home')home()}
+function vocabQ(listen){const pool=BANK.vocab.filter(v=>v[2]<=S.level+1);const v=pick(pool);const others=shuffle(pool.filter(x=>x[0]!==v[0])).slice(0,3);
+ if(listen)return{type:'listen',q:'🎧 聽英文，選中文意思',speak:v[0],options:shuffle([v[1],...others.map(x=>x[1])]),a:v[1],key:'v:'+v[0]};
+ if(Math.random()<.5)return{type:'choice',q:`「${v[1]}」的英文是？`,options:shuffle([v[0],...others.map(x=>x[0])]),a:v[0],key:'v:'+v[0],speak:v[0]};
+ return{type:'translate',q:`「${v[1]}」的英文是？`,a:v[0],key:'v:'+v[0],speak:v[0]}}
+function makeQs(n,mode){let qs=[];if(mode==='review'){qs=shuffle(Object.values(S.wrong)).slice(0,Math.max(n,10)).map(w=>w.q);return qs}
+ for(let i=0;i<n;i++){const r=Math.random();
+  if(mode==='listen'||r<.18)qs.push(vocabQ(true));
+  else if(r<.58)qs.push(vocabQ(false));
+  else if(r<.85){const g=pick(BANK.grammar.filter(x=>x[3]<=S.level+1));qs.push({type:'choice',q:g[0],options:shuffle([...g[2]]),a:g[1],key:'g:'+g[0],speak:g[0].replace('___',g[1])})}
+  else{const f=pick(BANK.fix.filter(x=>x[2]<=S.level+1));qs.push({type:'fix',q:'改錯（打正確的字）：'+f[0],a:f[1],key:'f:'+f[0],speak:f[0]})}}
+ return qs}
+function start(mode){const n=mode==='listen'?10:cfg.count;cur={qs:makeQs(n,mode),idx:0,score:0,mode,wrongNow:[]};S.session=cur;save();show('quiz');render()}
+function resume(){cur=S.session;show('quiz');render()}
+function quit(){S.session=cur;save();show('home')}
+function render(){const q=cur.qs[cur.idx];sel=null;$('counter').textContent=`Q ${cur.idx+1}/${cur.qs.length}`;$('score').textContent='Score '+cur.score;
+ $('prog').style.width=(cur.idx/cur.qs.length*100)+'%';$('qtype').textContent={choice:'選擇',translate:'翻譯',fix:'改錯',listen:'聽力'}[q.type]||q.type;$('qtext').textContent=q.q;
+ $('fb').style.display='none';$('submitBtn').style.display='block';$('nextBtn').style.display='none';
+ const ch=$('choices');ch.innerHTML='';
+ if(q.options){$('inputArea').style.display='none';q.options.forEach(o=>{const b=document.createElement('button');b.className='opt';b.textContent=o;b.onclick=()=>{document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');sel=o};ch.appendChild(b)})}
+ else{$('inputArea').style.display='block';$('ans').value='';$('ans').disabled=false;setTimeout(()=>$('ans').focus(),50)}
+ if(q.type==='listen')setTimeout(speakQ,350)}
+function speak(t){if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=cfg.rate;speechSynthesis.speak(u)}
+function speakQ(){const q=cur.qs[cur.idx];speak(q.speak||q.q)}
+function norm(s){return s.toLowerCase().trim().replace(/[^\w\s']/g,'').replace(/\s+/g,' ')}
+function submit(){const q=cur.qs[cur.idx];const user=q.options?sel:$('ans').value.trim();if(!user)return;
+ const ok=norm(user)===norm(q.a)||(q.type==='fix'&&norm(user).includes(norm(q.a)));
+ const fb=$('fb');fb.style.display='block';fb.className='fb '+(ok?'ok':'bad');
+ fb.textContent=ok?'✅ Correct!':'❌ 答案：'+q.a;
+ if(q.options)document.querySelectorAll('.opt').forEach(b=>{b.disabled=true;if(b.textContent===q.a)b.classList.add('ok');else if(b.textContent===user&&!ok)b.classList.add('bad')});
+ else $('ans').disabled=true;
+ if(ok){cur.score++;S.totalCorrect++;const w=S.wrong[q.key];if(w){w.box=(w.box||0)+1;if(w.box>=3)delete S.wrong[q.key];else w.due=Date.now()+[1,3,7][w.box]*864e5}}
+ else{cur.wrongNow.push(q);S.wrong[q.key]={q,box:0,due:Date.now()+864e5}}
+ speak(q.speak||q.a);S.session=cur;save();$('submitBtn').style.display='none';$('nextBtn').style.display='block';$('nextBtn').focus()}
+function next(){cur.idx++;S.session=cur;save();if(cur.idx<cur.qs.length)render();else finish()}
+function finish(){const pct=Math.round(cur.score/cur.qs.length*100);$('final').textContent=pct+'%';
+ let msg='等級不變，繼續加油';if(pct>=80&&S.level<5){S.level++;msg='⬆️ Level Up！題目變難一點'}else if(pct<=50&&S.level>1){S.level--;msg='⬇️ 先降一級打基礎'}
+ $('levelMsg').textContent=msg;S.history.push({date:new Date().toLocaleDateString(),score:pct});
+ const today=new Date().toDateString(),yest=new Date(Date.now()-864e5).toDateString();
+ if(S.lastDay!==today){S.streak=S.lastDay===yest?S.streak+1:1;S.lastDay=today}
+ $('wrongList').innerHTML=cur.wrongNow.length?'<b>這次錯題（已排入複習）：</b><br>'+cur.wrongNow.map(q=>'• '+q.q+' → <b>'+q.a+'</b>').join('<br>'):'全對！🏆';
+ S.session=null;save();show('result')}
+function goHome(){show('home')}
+async function startAI(){if(!apiKey){openSet();return}
+ $('aiBtn').textContent='🤖 AI 出題中…';
+ const prompt=`Generate ${cfg.count} English questions for ${LEVELS[S.level]} level, mix translate/choice/fix. STRICT JSON array only: [{"type":"choice","q":"She ___ home.","options":["go","went"],"a":"went"}]`;
+ try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+ const d=await r.json();if(d.error)throw new Error(d.error.message);
+ let qs=JSON.parse(d.candidates[0].content.parts[0].text.replace(/```json|```/g,'').trim());
+ qs.forEach((q,i)=>q.key='ai:'+q.q);cur={qs,idx:0,score:0,mode:'ai',wrongNow:[]};S.session=cur;save();show('quiz');render()}
+ catch(e){alert('AI 出題失敗：'+e.message+'\n可先玩內建題庫')}finally{home()}}
+let rec=null;if('webkitSpeechRecognition'in window||'SpeechRecognition'in window){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;rec=new SR();rec.lang='en-US';rec.onresult=e=>$('ans').value=e.results[0][0].transcript.replace(/\.$/,'');rec.onend=()=>$('micBtn').textContent='🎤 說答案'}
+function toggleMic(){if(!rec){alert('此瀏覽器不支援語音輸入');return}try{rec.start();$('micBtn').textContent='🔴 聽你說…'}catch(e){rec.stop()}}
+$('ans').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+function openSet(){$('apiKey').value=apiKey;$('model').value=modelName;$('setCount').value=cfg.count;$('setRate').value=cfg.rate;$('modal').style.display='flex'}
+function closeSet(){$('modal').style.display='none'}
+function saveSet(){apiKey=$('apiKey').value.trim();modelName=$('model').value.trim()||modelName;cfg.count=+$('setCount').value;cfg.rate=+$('setRate').value;
+ localStorage.setItem('gemini_api_key',apiKey);localStorage.setItem('gemini_model_name',modelName);localStorage.setItem('eng_cfg',JSON.stringify(cfg));closeSet();home()}
 
-    let userState = {
-        level: 1, 
-        history: []
-    };
-
-    // State for current session
-    let currentSession = { questions: [], currentIndex: 0, score: 0, selectedOption: null };
-
-    // --- Core: Prompt Engineering (The Magic) ---
-    async function generateQuestions(level) {
-        if (!apiKey) { alert("請先設定 API Key"); return null; }
-
-        const levelNames = ["Beginner", "Elementary", "Intermediate", "Upper-Intermediate", "Advanced"];
-        const levelName = levelNames[level - 1] || "Beginner";
-
-        // Prompt (v3.0)
-        const prompt = `
-            Act as an expert English teacher. Generate ${TOTAL_QUESTIONS} distinct English questions for a "${levelName}" level student.
-            
-            You MUST mix these 4 types of questions randomly:
-            1. "translate": Chinese to English translation (e.g., words or sentences).
-            2. "grammar": Fill in the blank (user types the missing word).
-            3. "choice": Multiple choice grammar or vocabulary (provide 3-4 options).
-            4. "fix": Give a sentence with ONE error, user must type the CORRECTED version (or just the corrected word).
-
-            STRICT JSON RESPONSE FORMAT (No Markdown):
-            [
-                { 
-                    "type": "translate", 
-                    "q": "蘋果的英文是？", 
-                    "a": "apple" 
-                },
-                { 
-                    "type": "choice", 
-                    "q": "She ___ to school yesterday.", 
-                    "options": ["go", "went", "gone"], 
-                    "a": "went" 
-                },
-                {
-                    "type": "fix",
-                    "q": "Correct the error: He don't like pizza.",
-                    "a": "doesn't"
-                }
-            ]
-            
-            Rules:
-            - Answer "a" should be concise. 
-            - For "fix" type, accept the full corrected sentence OR the keyword.
-            - Provide variety in topics (daily life, travel, business).
-        `;
-
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-
-        try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-            });
-
-            const data = await response.json();
-            if (data.error) throw new Error(data.error.message || "API Error");
-
-            let rawText = data.candidates[0].content.parts[0].text;
-            rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-            return JSON.parse(rawText);
-
-        } catch (error) {
-            console.error(error);
-            alert("生成失敗: " + error.message + "\n請在設定頁面使用「檢查可用模型」確認名稱是否正確。");
-            return null;
-        }
-    }
-
-    // --- Utility: List Models (Restored from v2.0) ---
-    async function checkAvailableModels() {
-        const keyInput = document.getElementById('api-key-input').value.trim();
-        if (!keyInput) { alert("請先輸入 API Key 才能查詢"); return; }
-
-        const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${keyInput}`;
-        document.getElementById('model-list-result').style.display = 'block';
-        document.getElementById('model-list-text').innerText = "查詢中 (Querying Google API)...";
-
-        try {
-            const response = await fetch(url);
-            const data = await response.json();
-            
-            if (data.models) {
-                // 幫使用者過濾出適合的 flash/pro 模型
-                const names = data.models
-                    .map(m => m.name.replace('models/', ''))
-                    .filter(n => n.includes('flash') || n.includes('pro'))
-                    .join('\n');
-                
-                if(names.length === 0) {
-                     document.getElementById('model-list-text').innerText = "未找到常見模型 (flash/pro)，以下是所有列表:\n" + data.models.map(m => m.name).join('\n');
-                } else {
-                    document.getElementById('model-list-text').innerText = "✅ 建議使用以下模型:\n" + names;
-                }
-            } else {
-                document.getElementById('model-list-text').innerText = "錯誤: " + JSON.stringify(data, null, 2);
-            }
-        } catch (e) {
-            document.getElementById('model-list-text').innerText = "連線失敗: " + e.message;
-        }
-    }
-
-    // --- App Logic ---
-    window.onload = function() {
-        loadData();
-        updateHomeUI();
-        document.getElementById('api-key-input').value = apiKey;
-        document.getElementById('model-name-input').value = modelName;
-        if(!apiKey) openApiModal();
-    };
-
-    function loadData() {
-        const saved = localStorage.getItem('engApp_user_v3');
-        if (saved) userState = JSON.parse(saved);
-    }
-    function saveData() { localStorage.setItem('engApp_user_v3', JSON.stringify(userState)); }
-
-    async function startQuiz() {
-        toggleLoader(true);
-        const questions = await generateQuestions(userState.level);
-        toggleLoader(false);
-
-        if (questions && questions.length > 0) {
-            currentSession.questions = questions;
-            currentSession.currentIndex = 0;
-            currentSession.score = 0;
-            showScreen('screen-quiz');
-            renderQuestion();
-        }
-    }
-
-    function renderQuestion() {
-        const q = currentSession.questions[currentSession.currentIndex];
-        
-        // Update Header Stats
-        document.getElementById('q-counter').innerText = `Q: ${currentSession.currentIndex + 1}/${TOTAL_QUESTIONS}`;
-        document.getElementById('score-display').innerText = `Score: ${currentSession.score}`;
-        document.getElementById('progress-bar').style.width = `${((currentSession.currentIndex) / TOTAL_QUESTIONS) * 100}%`;
-        
-        // Reset UI Elements
-        document.getElementById('feedback-msg').style.display = 'none';
-        document.getElementById('feedback-msg').className = 'feedback';
-        document.getElementById('submit-btn').style.display = 'block';
-        document.getElementById('next-btn').style.display = 'none';
-        document.getElementById('mic-btn').classList.remove('listening');
-
-        // Set Question Content
-        document.getElementById('q-type').innerText = q.type.toUpperCase();
-        document.getElementById('q-text').innerText = q.q;
-
-        // Render based on Type
-        const inputArea = document.getElementById('input-area');
-        const choiceArea = document.getElementById('choice-area');
-        const inputField = document.getElementById('answer-input');
-
-        if (q.type === 'choice') {
-            // Mode: Multiple Choice
-            inputArea.style.display = 'none';
-            choiceArea.style.display = 'grid';
-            choiceArea.innerHTML = ''; // clear old buttons
-            currentSession.selectedOption = null;
-
-            q.options.forEach(opt => {
-                const btn = document.createElement('button');
-                btn.className = 'option-btn';
-                btn.innerText = opt;
-                btn.onclick = () => selectOption(btn, opt);
-                choiceArea.appendChild(btn);
-            });
-        } else {
-            // Mode: Text Input (translate, grammar, fix)
-            inputArea.style.display = 'block';
-            choiceArea.style.display = 'none';
-            inputField.value = '';
-            inputField.disabled = false;
-            inputField.focus();
-        }
-    }
-
-    // For Multiple Choice Selection
-    function selectOption(btnElement, text) {
-        // Clear previous selection
-        document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
-        btnElement.classList.add('selected');
-        currentSession.selectedOption = text;
-    }
-
-    function submitAnswer() {
-        const q = currentSession.questions[currentSession.currentIndex];
-        let userAns = "";
-
-        if (q.type === 'choice') {
-            if (!currentSession.selectedOption) return; // No selection
-            userAns = currentSession.selectedOption;
-        } else {
-            userAns = document.getElementById('answer-input').value.trim();
-            if (!userAns) return;
-        }
-
-        // Check Answer Logic
-        const correctAns = q.a.toLowerCase().trim();
-        const userAnsLower = userAns.toLowerCase().trim();
-        const cleanUser = userAnsLower.replace(/[^\w\s]/gi, ''); // simple cleanup
-        const cleanCorrect = correctAns.replace(/[^\w\s]/gi, '');
-
-        // Flexible matching (checks strict, clean, or inclusion for long sentences)
-        let isCorrect = (cleanUser === cleanCorrect) || (userAnsLower === correctAns);
-        
-        // Special logic for "fix" questions: if user types full correct sentence
-        if (q.type === 'fix' && userAnsLower.includes(correctAns)) isCorrect = true;
-
-        const feedbackEl = document.getElementById('feedback-msg');
-        feedbackEl.style.display = 'block';
-
-        if (isCorrect) {
-            currentSession.score++;
-            feedbackEl.innerText = "✅ Excellent! Correct.";
-            feedbackEl.classList.add('correct');
-            // Visual feedback for buttons
-            if(q.type === 'choice') document.querySelector('.option-btn.selected').classList.add('correct');
-        } else {
-            feedbackEl.innerText = `❌ Wrong. Answer: ${q.a}`;
-            feedbackEl.classList.add('wrong');
-            if(q.type === 'choice') {
-                document.querySelector('.option-btn.selected').classList.add('wrong');
-                // Highlight real answer
-                document.querySelectorAll('.option-btn').forEach(btn => {
-                    if(btn.innerText.toLowerCase() === correctAns) btn.classList.add('correct');
-                });
-            }
-        }
-
-        // Lock inputs
-        if(q.type !== 'choice') document.getElementById('answer-input').disabled = true;
-        else document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
-
-        document.getElementById('submit-btn').style.display = 'none';
-        document.getElementById('next-btn').style.display = 'block';
-    }
-
-    function nextQuestion() {
-        currentSession.currentIndex++;
-        if (currentSession.currentIndex < TOTAL_QUESTIONS) renderQuestion();
-        else finishQuiz();
-    }
-
-    function finishQuiz() {
-        const percentage = Math.round((currentSession.score / TOTAL_QUESTIONS) * 100);
-        document.getElementById('final-score').innerText = percentage;
-
-        let msg = "Level Unchanged.";
-        if (percentage >= 80 && userState.level < 5) {
-            userState.level++;
-            msg = "Level Up! ⬆️ AI 將提升題目難度。";
-        } else if (percentage <= 50 && userState.level > 1) {
-            userState.level--;
-            msg = "Level Down ⬇️ AI 將調整為基礎題目。";
-        }
-
-        document.getElementById('level-adjustment-msg').innerText = msg;
-        userState.history.push({ date: new Date().toLocaleDateString(), score: percentage });
-        saveData();
-        showScreen('screen-result');
-    }
-
-    // --- Helpers ---
-    function showScreen(id) {
-        document.querySelectorAll('.screen').forEach(el => el.style.display = 'none');
-        document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
-        document.getElementById(id).style.display = 'flex';
-    }
-    
-    function toggleLoader(show) {
-        document.getElementById('start-btn').style.display = show ? 'none' : 'block';
-        document.getElementById('ai-loader').style.display = show ? 'block' : 'none';
-        document.getElementById('loading-text').style.display = show ? 'block' : 'none';
-    }
-
-    function updateHomeUI() {
-        const levels = ["Start", "Beginner", "Elementary", "Intermediate", "Upper-Intermediate", "Advanced"];
-        document.getElementById('level-display').innerText = `Level ${userState.level}: ${levels[userState.level] || "Master"}`;
-        
-        if (userState.history.length > 0) {
-            const last = userState.history[userState.history.length - 1];
-            document.getElementById('last-log').innerText = `📅 ${last.date} | 分數: ${last.score}%`;
-        }
-    }
-
-    // Settings Modal
-    function openApiModal() { document.getElementById('api-modal').style.display = 'flex'; }
-    function closeApiModal() { document.getElementById('api-modal').style.display = 'none'; }
-    function saveSettings() {
-        apiKey = document.getElementById('api-key-input').value.trim();
-        modelName = document.getElementById('model-name-input').value.trim();
-        localStorage.setItem('gemini_api_key', apiKey);
-        localStorage.setItem('gemini_model_name', modelName);
-        closeApiModal();
-        alert("設定已更新！");
-    }
-
-    // Speech Recognition
-    let recognition;
-    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        recognition = new SpeechRecognition();
-        recognition.lang = 'en-US';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-
-        recognition.onstart = () => { document.getElementById('mic-btn').classList.add('listening'); };
-        recognition.onend = () => { document.getElementById('mic-btn').classList.remove('listening'); };
-        recognition.onresult = (event) => {
-            let text = event.results[0][0].transcript;
-            document.getElementById('answer-input').value = text.replace(/\.$/, "");
-        };
-    } else { document.getElementById('mic-btn').style.display = 'none'; }
-    function toggleSpeech() { if(recognition) try { recognition.start(); } catch(e) { recognition.stop(); } }
-</script>
-</body>
-</html>
+function copyForClaude(){const wrong=Object.values(S.wrong).map(w=>w.q.q+' → '+w.q.a);
+ const txt=`Muse，這是我的英語學習進度，請依此幫我出練習/講解錯題：\n等級 Level ${S.level} ${LEVELS[S.level]}\n連續學習 ${S.streak} 天，累計答對 ${S.totalCorrect}，上次分數 ${S.history.length?S.history[S.history.length-1].score+'%':'無'}\n待複習錯題 ${wrong.length} 題：\n${wrong.join('\n')||'（無）'}\n進度JSON:${JSON.stringify({level:S.level,streak:S.streak,totalCorrect:S.totalCorrect,history:S.history.slice(-5),wrong:Object.keys(S.wrong)})}`;
+ navigator.clipboard.writeText(txt).then(()=>alert('已複製！貼到 Muse 對話就可以讓 Muse 依進度出題/講解')).catch(()=>prompt('複製這段給 Muse：',txt))}
+function exportProgress(){const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='english-progress.json';a.click()}
+function importProgress(){try{const d=JSON.parse($('importBox').value);if(!d.level)throw 0;S=Object.assign(S,d);save();closeSet();home();alert('匯入成功')}catch(e){alert('格式不對，請貼完整進度 JSON')}}
+home();
+</script></body></html>
