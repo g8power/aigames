@@ -96,7 +96,7 @@
 'use strict';
 const GITHUB_USERNAME='g8power';
 const GITHUB_REPO='aigames';
-const IGNORE_FOLDERS=new Set(['.git','css','js','images','assets','.github','CNAME','skip']);
+const IGNORE_FOLDERS=new Set(['.git','css','js','images','assets','.github','CNAME','skip','Pinball']); // Pinball 下架留檔（2026-12-24），資料夾保留不顯示
 
 const GAME_METADATA={
   'AIGoCoach':      {title:'AI 圍棋教練', icon:'🧘', desc:'AI 陪你練圍棋。'},
@@ -111,7 +111,6 @@ const GAME_METADATA={
   'Tetris':         {title:'俄羅斯方塊',   icon:'🧱', ver:'20261224v3', desc:'方塊消除挑戰。'},
   'Snake':          {title:'傳統貪食蛇',   icon:'🐍', ver:'20261224v1', desc:'吃蘋果變長別撞牆。'},
   'Breakout':       {title:'彈射敲磚 100關', icon:'🧱', ver:'20261224v1', desc:'打磚塊接道具闖100關。'},
-  'Pinball':        {title:'3D 彈珠台',    icon:'🚀', ver:'20261224v11', desc:'Space Cadet 太空彈珠台。'},
   'GyroBall':       {title:'陀螺儀滾球',    icon:'🧭', ver:'20261224v1', desc:'傾斜滾球闖障礙關。'},
   'gomoku':         {title:'五子棋',       icon:'⚫', desc:'先連成五子獲勝。'},
   'xiangqi':        {title:'象棋',         icon:'🐘', desc:'傳統象棋對弈。'},
