@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>GyroBall 陀螺儀滾球 v1</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#000;color:#fff;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overscroll-behavior:none}
+  body{touch-action:none;user-select:none;-webkit-user-select:none}
+  #app{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;gap:6px}
+  h1{font-size:20px;margin:0;letter-spacing:.5px;white-space:nowrap}
+  h1 .ver{font-size:12px;color:#38bdf8;border:1px solid #38bdf8;border-radius:8px;padding:1px 6px;vertical-align:2px}
+  .spacer{flex:1}
+  .iconbtn{background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:10px;width:38px;height:38px;font-size:18px;cursor:pointer;flex:none}
+  .iconbtn:active{background:#2a2a2a}
+  #tagline{font-size:13px;color:#a3a3a3;margin:3px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hud{display:flex;gap:8px;align-items:center;font-size:14px;background:#111;border:1px solid #262626;border-radius:10px;padding:5px 10px;margin-bottom:6px;white-space:nowrap;overflow:hidden}
+  #hud b{color:#facc15}
+  #stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+  canvas{background:#0a0a0a;border:1px solid #262626;border-radius:12px;width:min(100%,calc((100dvh - 255px)*0.6667));aspect-ratio:2/3;touch-action:none;display:block}
+  #controls{display:flex;align-items:center;gap:10px;padding-top:8px}
+  #joy{width:104px;height:104px;border-radius:50%;background:#141414;border:2px solid #333;position:relative;flex:none;touch-action:none}
+  #joyKnob{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bae6fd,#0284c7 70%);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+  #joyLabel{position:absolute;inset:auto 0 6px;text-align:center;font-size:10px;color:#737373;pointer-events:none}
+  #btnCol{flex:1;display:flex;flex-direction:column;gap:8px}
+  .bigbtn{background:#0369a1;color:#fff;border:0;border-radius:12px;padding:12px 10px;font-size:15px;font-weight:700;cursor:pointer}
+  .bigbtn.secondary{background:#262626}
+  .bigbtn:active{filter:brightness(1.3)}
+  #tiltStatus{font-size:12px;color:#a3a3a3;text-align:center;min-height:15px}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:20;padding:14px}
+  .overlay.show{display:flex}
+  .panel{background:#111;border:1px solid #333;border-radius:16px;padding:18px;width:min(430px,100%);max-height:92dvh;overflow-y:auto}
+  .panel h2{margin:0 0 4px;font-size:24px;text-align:center}
+  .panel .sub{text-align:center;color:#a3a3a3;font-size:13px;margin:0 0 14px}
+  .panel .bigbtn{width:100%;margin-top:8px}
+  #levelGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+  .lvlbtn{background:#1c1c1c;color:#fff;border:1px solid #333;border-radius:12px;padding:9px 2px;font-size:17px;font-weight:700;cursor:pointer;line-height:1.25}
+  .lvlbtn small{display:block;font-size:10px;font-weight:400;color:#a3a3a3}
+  .lvlbtn:disabled{opacity:.35;cursor:default}
+  .lvlbtn.done{border-color:#ca8a04}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #262626;font-size:15px}
+  .row button{background:#262626;color:#fff;border:1px solid #404040;border-radius:9px;padding:7px 12px;font-size:14px;cursor:pointer}
+  .helptext{font-size:14px;line-height:1.75;color:#e5e5e5}
+  .helptext b{color:#38bdf8}
+  #toast{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:rgba(38,38,38,.95);border:1px solid #525252;color:#fff;border-radius:10px;padding:8px 16px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:opacity .25s;white-space:nowrap}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🌀 GyroBall <span class="ver">v1</span></h1>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="btnPause" title="暫停">⏸️</button>
+    <button class="iconbtn" id="btnRestart" title="重開本關">↻</button>
+    <button class="iconbtn" id="btnSound" title="音效開關">🔊</button>
+    <button class="iconbtn" id="btnHelp" title="玩法說明">❓</button>
+    <button class="iconbtn" id="btnSettings" title="設定">⚙️</button>
+  </header>
+  <p id="tagline">傾斜滾球・集星拿鑰匙開門・避開洞到終點旗</p>
+  <div id="hud">
+    <span id="hudLevel">第 1 關</span>
+    <span>⏱️ <b id="hudTime">0:00.0</b></span>
+    <span id="hudLives">❤️❤️❤️</span>
+    <span id="hudStars">⭐ 0/3</span>
+    <span id="hudKey"></span>
+  </div>
+  <div id="stage"><canvas id="game" width="800" height="1200"></canvas></div>
+  <div id="controls">
+    <div id="joy"><div id="joyKnob"></div><div id="joyLabel">搖桿</div></div>
+    <div id="btnCol">
+      <button class="bigbtn" id="btnTilt">📱 啟用傾斜控制</button>
+      <button class="bigbtn secondary" id="btnCalibrate">🎯 校正中立角度</button>
+      <div id="tiltStatus">未啟用傾斜時，可拖曳畫面或用搖桿</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="menuOverlay">
+  <div class="panel">
+    <h2>🌀 GyroBall <span style="font-size:13px;color:#38bdf8">v1</span></h2>
+    <p class="sub">陀螺儀滾球障礙過關・共 12 關</p>
+    <button class="bigbtn" id="btnContinue">▶️ 繼續遊戲</button>
+    <div id="levelGrid"></div>
+    <button class="bigbtn secondary" id="btnMenuTilt">📱 啟用傾斜控制（iOS 需授權）</button>
+    <button class="bigbtn secondary" id="btnMenuHelp">❓ 玩法說明</button>
+    <button class="bigbtn secondary" id="btnMenuSettings">⚙️ 設定</button>
+  </div>
+</div>
+
+<div class="overlay" id="pauseOverlay">
+  <div class="panel">
+    <h2>⏸️ 已暫停</h2>
+    <p class="sub" id="pauseInfo"></p>
+    <button class="bigbtn" id="btnResume">▶️ 繼續</button>
+    <button class="bigbtn secondary" id="btnPauseRestart">↻ 重開本關</button>
+    <button class="bigbtn secondary" id="btnPauseSettings">⚙️ 設定</button>
+  </div>
+</div>
+
+<div class="overlay" id="completeOverlay">
+  <div class="panel">
+    <h2 id="completeTitle">🏁 過關！</h2>
+    <p class="sub" id="completeInfo"></p>
+    <button class="bigbtn" id="btnNext">▶️ 下一關</button>
+    <button class="bigbtn secondary" id="btnReplay">↻ 重玩本關</button>
+    <button class="bigbtn secondary" id="btnCompleteSettings">⚙️ 設定</button>
+  </div>
+</div>
+
+<div class="overlay" id="overOverlay">
+  <div class="panel">
+    <h2>💀 命用完了</h2>
+    <p class="sub">掉進洞太多次了，再挑戰一次吧！</p>
+    <button class="bigbtn" id="btnRetry">↻ 重玩本關</button>
+    <button class="bigbtn secondary" id="btnOverSettings">⚙️ 設定</button>
+  </div>
+</div>
+
+<div class="overlay" id="helpOverlay">
+  <div class="panel">
+    <h2>❓ 玩法說明</h2>
+    <div class="helptext">
+      <p><b>目標</b>：滾球到終點旗 🚩。有 ⭐ 的關卡要先集齊全部星星，旗子才會解鎖；有 🚪 的關卡要先拿 🔑 鑰匙開門。</p>
+      <p><b>傾斜控制</b>：按「啟用傾斜控制」，iOS 會跳出授權視窗請按允許。之後傾斜手機，球就會往低處滾。拿手機的姿勢不順時，按「校正中立角度」，把目前姿勢設為水平基準。</p>
+      <p><b>備援控制</b>：沒有陀螺儀或未授權時，可以直接在畫面上拖曳，或用左下角虛擬搖桿；電腦上也能用方向鍵／WASD。三種控制可隨時混用。</p>
+      <p><b>障礙</b>：藍色是牆；黑色紅圈是洞，球心掉進去扣 1 條命並回起點，3 條命用完本關失敗；橘色移動障礙會把球彈開，小心被推進洞裡。</p>
+      <p><b>紀錄</b>：每關計時，過關保存最佳紀錄並解鎖下一關，進度存在手機瀏覽器裡。切到背景會自動暫停。</p>
+      <p><b>其他</b>：⏸️ 暫停、↻ 重開、🔊 音效開關；返回選關在 ⚙️ 設定裡。</p>
+    </div>
+    <button class="bigbtn" id="btnHelpClose">知道了</button>
+  </div>
+</div>
+
+<div class="overlay" id="settingsOverlay">
+  <div class="panel">
+    <h2>⚙️ 設定</h2>
+    <p class="sub">GyroBall v1</p>
+    <div class="row"><span>🔊 音效</span><button id="setSound">開</button></div>
+    <div class="row"><span>📳 震動</span><button id="setVibrate">開</button></div>
+    <div class="row"><span>📱 傾斜控制</span><button id="setTilt">啟用</button></div>
+    <div class="row"><span>🎯 中立角度校正</span><button id="setCalibrate">校正</button></div>
+    <div class="row"><span>↻ 重開本關</span><button id="setRestart">重開</button></div>
+    <button class="bigbtn" id="btnBackToMenu">🏠 返回選關</button>
+    <button class="bigbtn secondary" id="btnSettingsClose">關閉設定</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ===== 純邏輯區（可被 Node 抽出驗證，不碰 DOM） ===== */
+var TILE = 40, COLS = 10, ROWS = 15, WORLD_W = COLS * TILE, WORLD_H = ROWS * TILE, BALL_R = 13;
+
+/* 地圖字元：# 牆 . 空地 S 起點 G 終點旗 O 洞 * 星星 K 鑰匙 D 門
+   movers：移動障礙，座標以格為單位，axis 移動方向，range 振幅（格），speed 角速度 */
+var LEVELS = [
+{ name:'初體驗', movers:[], map:[
+'##########',
+'#S.......#',
+'#..##....#',
+'#..##.*..#',
+'#........#',
+'#....##..#',
+'#....##..#',
+'#.*......#',
+'#....OO..#',
+'#........#',
+'#..##....#',
+'#..##.*..#',
+'#........#',
+'#.......G#',
+'##########']},
+{ name:'繞牆走', movers:[{x:4,y:7,w:1,h:0.7,axis:'x',range:1.6,speed:1.4,phase:0}], map:[
+'##########',
+'#S...#...#',
+'#.*..#.#.#',
+'#....#.#.#',
+'#.##...#.#',
+'#.#.##...#',
+'#.#....O.#',
+'#...OO...#',
+'#.##...#.#',
+'#..#.*.#.#',
+'#..#.###.#',
+'#....#...#',
+'#.O..#.*.#',
+'#....#..G#',
+'##########']},
+{ name:'鑰匙與門', movers:[{x:3,y:13,w:1,h:0.7,axis:'x',range:2,speed:1.2,phase:1}], map:[
+'##########',
+'#S.......#',
+'#.##.##..#',
+'#....#.*.#',
+'#.##.#.#.#',
+'#.#....#.#',
+'#.#.##...#',
+'#...##.O.#',
+'#.O....#.#',
+'#..##..#.#',
+'#.K......#',
+'#####D####',
+'#.......G#',
+'#........#',
+'##########']},
+{ name:'移動障礙', movers:[{x:3,y:3,w:1,h:0.7,axis:'x',range:2,speed:1.6,phase:0}], map:[
+'##########',
+'#S......*#',
+'#..OOO...#',
+'#........#',
+'#.####.#.#',
+'#......#.#',
+'#.##.*.#.#',
+'#.#....#.#',
+'#.#.##...#',
+'#...##.O.#',
+'#.O......#',
+'#..##.##.#',
+'#.*....#.#',
+'#......#G#',
+'##########']},
+{ name:'窄門', movers:[{x:5.5,y:8,w:1,h:0.7,axis:'x',range:1.5,speed:1.5,phase:2}], map:[
+'##########',
+'#S..#....#',
+'#.O.#.##.#',
+'#...#....#',
+'#.#####..#',
+'#.....#*.#',
+'#.##..#..#',
+'#..#..##.#',
+'#..#...*.#',
+'#.####.#.#',
+'#....#.#.#',
+'#.O..#.#.#',
+'#..*...#.#',
+'#....O.#G#',
+'##########']},
+{ name:'星星守衛', movers:[{x:5.5,y:10,w:1,h:0.7,axis:'x',range:1.5,speed:1.7,phase:0.5}], map:[
+'##########',
+'#S...#.*.#',
+'#.##.#.#.#',
+'#.#....#.#',
+'#.#.####.#',
+'#...#....#',
+'#.###.##.#',
+'#.....#..#',
+'#.OO..#K.#',
+'#.....##.#',
+'#.##.....#',
+'#......*.#',
+'#####D####',
+'#.......G#',
+'##########']},
+{ name:'洞洞大作戰', movers:[{x:3.2,y:7,w:1,h:0.7,axis:'x',range:2.2,speed:1.8,phase:0},
+                          {x:4.5,y:10,w:1,h:0.7,axis:'x',range:1.5,speed:2.1,phase:2}], map:[
+'##########',
+'#S.......#',
+'#.OO..OO.#',
+'#........#',
+'#..####..#',
+'#.*....*.#',
+'#.##OO##.#',
+'#........#',
+'#..O..O..#',
+'#.####.#.#',
+'#......#.#',
+'#.OO.#...#',
+'#....#.*.#',
+'#....#..G#',
+'##########']},
+{ name:'迷宮', movers:[{x:4,y:6,w:1,h:0.7,axis:'x',range:1.8,speed:1.6,phase:1},
+                      {x:2,y:10,w:1,h:0.7,axis:'x',range:1,speed:1.9,phase:0}], map:[
+'##########',
+'#S.#....*#',
+'#..#.#.#.#',
+'#.##.#.#.#',
+'#....#...#',
+'#.######.#',
+'#......#.#',
+'#.##.#.#.#',
+'#..#.#...#',
+'##.#.###.#',
+'#....#.*.#',
+'#.##.#.#.#',
+'#.*..#.#.#',
+'#....#..G#',
+'##########']},
+{ name:'門後星星', movers:[{x:3,y:5,w:1,h:0.7,axis:'x',range:2,speed:1.8,phase:0},
+                          {x:4.5,y:13,w:1,h:0.7,axis:'x',range:2,speed:2,phase:1.5}], map:[
+'##########',
+'#S..#..*.#',
+'#.O.#.##.#',
+'#...#....#',
+'#.#####..#',
+'#.....#*.#',
+'#.##..#..#',
+'#..#..##.#',
+'#..K.....#',
+'#.####.#.#',
+'#....#.#.#',
+'#.O......#',
+'#####D####',
+'#.*.....G#',
+'##########']},
+{ name:'雙面夾擊', movers:[{x:3,y:3,w:1,h:0.7,axis:'x',range:2,speed:2,phase:0},
+                          {x:6,y:7,w:1,h:0.7,axis:'x',range:2,speed:2.3,phase:2},
+                          {x:3,y:11,w:1,h:0.7,axis:'x',range:2,speed:2.1,phase:4}], map:[
+'##########',
+'#S.......#',
+'#.##.##.*#',
+'#........#',
+'#..OO.OO.#',
+'#.##..##.#',
+'#.*....*.#',
+'#..####..#',
+'#........#',
+'#.OO..OO.#',
+'#.##..##.#',
+'#.*....*.#',
+'#..####..#',
+'#.......G#',
+'##########']},
+{ name:'鑰匙遠征', movers:[{x:3,y:7,w:1,h:0.7,axis:'x',range:2,speed:2,phase:1},
+                          {x:6,y:10,w:1,h:0.7,axis:'x',range:1.6,speed:2.2,phase:3}], map:[
+'##########',
+'#S.......#',
+'#.##.##.*#',
+'#.#....#.#',
+'#.#.OO.#.#',
+'#...##...#',
+'#.##..##K#',
+'#........#',
+'#.OO..OO.#',
+'#.##..##.#',
+'#.*......#',
+'#####D####',
+'#.......G#',
+'#........#',
+'##########']},
+{ name:'最終考驗', movers:[{x:5.5,y:8,w:1,h:0.7,axis:'x',range:1.5,speed:2.2,phase:0},
+                          {x:4,y:13,w:1,h:0.7,axis:'x',range:2.5,speed:2.4,phase:2},
+                          {x:6,y:1,w:1,h:0.7,axis:'x',range:1,speed:2.3,phase:4}], map:[
+'##########',
+'#S..#..*.#',
+'#.O.#.##.#',
+'#...#....#',
+'#.#####..#',
+'#.*...#*.#',
+'#.##..#..#',
+'#..#..##.#',
+'#..#..K..#',
+'#.####.#.#',
+'#....#...#',
+'#.O.....*#',
+'#####D####',
+'#.......G#',
+'##########']}
+];
+
+function parseLevel(level){
+  var walls=[], holes=[], stars=[], doors=[], start=null, goal=null, key=null;
+  for(var y=0;y<level.map.length;y++){
+    var row=level.map[y];
+    for(var x=0;x<row.length;x++){
+      var c=row[x], cx=x*TILE+TILE/2, cy=y*TILE+TILE/2;
+      if(c==='#') walls.push({x:x*TILE,y:y*TILE,w:TILE,h:TILE});
+      else if(c==='O') holes.push({x:cx,y:cy,r:15,gx:x,gy:y});
+      else if(c==='*') stars.push({x:cx,y:cy,gx:x,gy:y,taken:false});
+      else if(c==='D') doors.push({x:x*TILE,y:y*TILE,w:TILE,h:TILE});
+      else if(c==='S') start={x:cx,y:cy,gx:x,gy:y};
+      else if(c==='G') goal={x:cx,y:cy,gx:x,gy:y};
+      else if(c==='K') key={x:cx,y:cy,gx:x,gy:y,taken:false};
+    }
+  }
+  return {walls:walls,holes:holes,stars:stars,doors:doors,start:start,goal:goal,key:key};
+}
+
+/* 圓與矩形碰撞：把球推出矩形並反射速度，回傳撞擊法線速度（無碰撞回傳 0） */
+function collideCircleRect(ball, rect, restitution){
+  var nx=Math.max(rect.x,Math.min(ball.x,rect.x+rect.w));
+  var ny=Math.max(rect.y,Math.min(ball.y,rect.y+rect.h));
+  var dx=ball.x-nx, dy=ball.y-ny;
+  var d2=dx*dx+dy*dy;
+  if(d2>=ball.r*ball.r) return 0;
+  var ux,uy,pen;
+  if(d2>0.0001){
+    var d=Math.sqrt(d2); ux=dx/d; uy=dy/d; pen=ball.r-d;
+  }else{
+    /* 球心在矩形內：沿最小穿透軸推出 */
+    var left=ball.x-rect.x, right=rect.x+rect.w-ball.x;
+    var top=ball.y-rect.y, bottom=rect.y+rect.h-ball.y;
+    var m=Math.min(left,right,top,bottom);
+    if(m===left){ux=-1;uy=0;pen=left+ball.r;}
+    else if(m===right){ux=1;uy=0;pen=right+ball.r;}
+    else if(m===top){ux=0;uy=-1;pen=top+ball.r;}
+    else{ux=0;uy=1;pen=bottom+ball.r;}
+  }
+  ball.x+=ux*pen; ball.y+=uy*pen;
+  var vn=ball.vx*ux+ball.vy*uy;
+  if(vn<0){
+    ball.vx-=(1+restitution)*vn*ux;
+    ball.vy-=(1+restitution)*vn*uy;
+    return -vn;
+  }
+  return 0.001;
+}
+
+/* BFS 可達性：牆與洞不可走，門在未開時不可走 */
+function reachable(map,sx,sy,tx,ty,doorOpen){
+  if(sx===tx&&sy===ty) return true;
+  var seen={}, queue=[[sx,sy]];
+  seen[sx+','+sy]=true;
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  while(queue.length){
+    var cur=queue.shift();
+    for(var i=0;i<4;i++){
+      var x=cur[0]+dirs[i][0], y=cur[1]+dirs[i][1];
+      if(x<0||y<0||y>=map.length||x>=map[y].length) continue;
+      var k=x+','+y;
+      if(seen[k]) continue;
+      var c=map[y][x];
+      if(c==='#'||c==='O') continue;
+      if(c==='D'&&!doorOpen) continue;
+      if(x===tx&&y===ty) return true;
+      seen[k]=true; queue.push([x,y]);
+    }
+  }
+  return false;
+}
+
+function validateLevel(level){
+  var errs=[];
+  if(level.map.length!==ROWS) errs.push('rows='+level.map.length);
+  level.map.forEach(function(r,i){ if(r.length!==COLS) errs.push('row'+i+' len='+r.length); });
+  var p=parseLevel(level);
+  if(!p.start) errs.push('no start');
+  if(!p.goal) errs.push('no goal');
+  if(p.doors.length&&!p.key) errs.push('door without key');
+  if(errs.length) return errs;
+  if(p.key&&!reachable(level.map,p.start.gx,p.start.gy,p.key.gx,p.key.gy,false))
+    errs.push('key unreachable (door closed)');
+  var doorOpen=true;
+  p.stars.forEach(function(s,i){
+    if(!reachable(level.map,p.start.gx,p.start.gy,s.gx,s.gy,doorOpen))
+      errs.push('star'+i+' unreachable');
+  });
+  if(!reachable(level.map,p.start.gx,p.start.gy,p.goal.gx,p.goal.gy,doorOpen))
+    errs.push('goal unreachable');
+  return errs;
+}
+
+if(typeof module!=='undefined'&&module.exports){
+  module.exports={LEVELS:LEVELS,parseLevel:parseLevel,collideCircleRect:collideCircleRect,
+    reachable:reachable,validateLevel:validateLevel,TILE:TILE,BALL_R:BALL_R};
+}
+
+/* ===== 遊戲本體（瀏覽器） ===== */
+if(typeof document!=='undefined')(function(){
+var $=function(id){return document.getElementById(id);};
+var canvas=$('game'), ctx=canvas.getContext('2d');
+ctx.scale(2,2);
+
+/* 進度保存 */
+var save={unlocked:1,best:{},sound:true,vibrate:true};
+try{
+  var raw=localStorage.getItem('gyroball_v1');
+  if(raw){var s=JSON.parse(raw); if(s&&typeof s==='object') save=Object.assign(save,s);}
+}catch(e){}
+function persist(){ try{localStorage.setItem('gyroball_v1',JSON.stringify(save));}catch(e){} }
+
+/* 狀態 */
+var state='menu'; /* menu | playing | paused | complete | over */
+var levelIdx=0, parsed=null, ball=null, lives=3, elapsed=0, starsGot=0;
+var hasKey=false, doorOpen=false, falling=0, fallHole=null, trail=[];
+var wallHitCooldown=0, settingsFrom='menu', helpFrom='menu';
+var keysDown={};
+
+function fmtTime(t){
+  var m=Math.floor(t/60), s=t-m*60;
+  return m+':'+(s<10?'0':'')+s.toFixed(1);
+}
+var toastTimer=null;
+function toast(msg){
+  var el=$('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){el.classList.remove('show');},1800);
+}
+
+/* 音效與震動 */
+var audioCtx=null;
+function beep(freq,dur,type,vol){
+  if(!save.sound) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.15,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function buzz(pattern){ if(save.vibrate&&navigator.vibrate){ try{navigator.vibrate(pattern);}catch(e){} } }
+
+/* 輸入：傾斜 / 拖曳 / 搖桿 / 鍵盤 */
+var tilt={enabled:false,beta:0,gamma:0,neutralBeta:0,neutralGamma:0,calibrated:false,lastAt:0};
+var drag={active:false,id:null,sx:0,sy:0,x:0,y:0};
+var joy={active:false,id:null,x:0,y:0};
+
+function onOrientation(e){
+  if(e.beta===null||e.gamma===null) return;
+  tilt.beta=e.beta; tilt.gamma=e.gamma; tilt.lastAt=Date.now();
+  if(!tilt.calibrated){ tilt.neutralBeta=e.beta; tilt.neutralGamma=e.gamma; tilt.calibrated=true; }
+}
+function enableTilt(){
+  function start(){
+    window.addEventListener('deviceorientation',onOrientation);
+    tilt.enabled=true;
+    $('tiltStatus').textContent='傾斜控制已啟用，傾斜手機滾球';
+    $('btnTilt').textContent='📱 傾斜控制已啟用';
+    toast('傾斜控制已啟用');
+  }
+  if(typeof DeviceOrientationEvent!=='undefined'&&
+     typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(function(res){
+      if(res==='granted') start();
+      else{ $('tiltStatus').textContent='未授權傾斜，請用拖曳或搖桿'; toast('未授權，請用拖曳或搖桿'); }
+    }).catch(function(){ $('tiltStatus').textContent='傾斜授權失敗，請用拖曳或搖桿'; });
+  }else if(typeof DeviceOrientationEvent!=='undefined'){
+    start();
+    setTimeout(function(){
+      if(!tilt.lastAt) $('tiltStatus').textContent='偵測不到陀螺儀訊號，可用拖曳或搖桿';
+    },1500);
+  }else{
+    $('tiltStatus').textContent='此裝置不支援陀螺儀，請用拖曳或搖桿';
+    toast('不支援陀螺儀，請用拖曳或搖桿');
+  }
+}
+function calibrate(){
+  if(tilt.lastAt){
+    tilt.neutralBeta=tilt.beta; tilt.neutralGamma=tilt.gamma; tilt.calibrated=true;
+    toast('已校正：目前姿勢為水平基準');
+    beep(660,0.12);
+  }else{
+    tilt.neutralBeta=0; tilt.neutralGamma=0; tilt.calibrated=true;
+    toast('尚無傾斜訊號，先啟用傾斜控制');
+  }
+}
+function clamp1(v){return Math.max(-1,Math.min(1,v));}
+function currentInput(){
+  if(joy.active&&(Math.abs(joy.x)>0.08||Math.abs(joy.y)>0.08)) return {x:joy.x,y:joy.y};
+  if(drag.active){
+    var dx=(drag.x-drag.sx)/55, dy=(drag.y-drag.sy)/55;
+    var m=Math.hypot(dx,dy);
+    if(m>1){dx/=m;dy/=m;}
+    if(m>0.05) return {x:dx,y:dy};
+  }
+  var kx=(keysDown.ArrowRight||keysDown.KeyD?1:0)-(keysDown.ArrowLeft||keysDown.KeyA?1:0);
+  var ky=(keysDown.ArrowDown||keysDown.KeyS?1:0)-(keysDown.ArrowUp||keysDown.KeyW?1:0);
+  if(kx||ky){var km=Math.hypot(kx,ky);return{x:kx/km,y:ky/km};}
+  if(tilt.enabled&&tilt.lastAt&&Date.now()-tilt.lastAt<2000){
+    var tx=clamp1((tilt.gamma-tilt.neutralGamma)/22);
+    var ty=clamp1((tilt.beta-tilt.neutralBeta)/22);
+    if(Math.abs(tx)<0.06)tx=0;
+    if(Math.abs(ty)<0.06)ty=0;
+    return {x:tx,y:ty};
+  }
+  return {x:0,y:0};
+}
+
+/* 關卡流程 */
+function loadLevel(idx){
+  levelIdx=idx;
+  parsed=parseLevel(LEVELS[idx]);
+  lives=3; elapsed=0; starsGot=0; hasKey=false; doorOpen=false;
+  falling=0; fallHole=null; trail=[];
+  ball={x:parsed.start.x,y:parsed.start.y,vx:0,vy:0,r:BALL_R};
+  updateHUD();
+}
+function startLevel(idx){
+  loadLevel(idx);
+  state='playing';
+  hideAllOverlays();
+  toast('第 '+(idx+1)+' 關：'+LEVELS[idx].name);
+}
+function respawn(){
+  ball.x=parsed.start.x; ball.y=parsed.start.y; ball.vx=0; ball.vy=0; trail=[];
+}
+function updateHUD(){
+  $('hudLevel').textContent='第 '+(levelIdx+1)+' 關 '+LEVELS[levelIdx].name;
+  $('hudTime').textContent=fmtTime(elapsed);
+  $('hudLives').textContent='❤️'.repeat(Math.max(0,lives))+'🖤'.repeat(Math.max(0,3-lives));
+  $('hudStars').textContent='⭐ '+starsGot+'/'+parsed.stars.length;
+  $('hudKey').textContent=hasKey?'🔑':(parsed.key&&!parsed.key.taken?'':'');
+}
+function hideAllOverlays(){
+  ['menuOverlay','pauseOverlay','completeOverlay','overOverlay','helpOverlay','settingsOverlay']
+    .forEach(function(id){$(id).classList.remove('show');});
+}
+function showMenu(){
+  state='menu';
+  hideAllOverlays();
+  buildLevelGrid();
+  var next=Math.min(save.unlocked,LEVELS.length);
+  $('btnContinue').textContent='▶️ 繼續：第 '+next+' 關 '+LEVELS[next-1].name;
+  $('menuOverlay').classList.add('show');
+}
+function buildLevelGrid(){
+  var grid=$('levelGrid'); grid.innerHTML='';
+  LEVELS.forEach(function(lv,i){
+    var b=document.createElement('button');
+    b.className='lvlbtn'+(save.best[i]?' done':'');
+    if(i<save.unlocked){
+      b.innerHTML=(i+1)+'<small>'+(save.best[i]?'🏆 '+fmtTime(save.best[i]):lv.name)+'</small>';
+      b.onclick=function(){ startLevel(i); };
+    }else{
+      b.innerHTML='🔒<small>未解鎖</small>';
+      b.disabled=true;
+    }
+    grid.appendChild(b);
+  });
+}
+function pauseGame(){
+  if(state!=='playing') return;
+  state='paused';
+  $('pauseInfo').textContent='第 '+(levelIdx+1)+' 關・'+fmtTime(elapsed)+'・⭐ '+starsGot+'/'+parsed.stars.length;
+  hideAllOverlays();
+  $('pauseOverlay').classList.add('show');
+}
+function resumeGame(){
+  if(state!=='paused') return;
+  state='playing';
+  hideAllOverlays();
+}
+function completeLevel(){
+  state='complete';
+  var prevBest=save.best[levelIdx];
+  var isRecord=!prevBest||elapsed<prevBest;
+  if(isRecord) save.best[levelIdx]=elapsed;
+  save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length,levelIdx+2));
+  persist();
+  beep(523,0.15); setTimeout(function(){beep(659,0.15);},130);
+  setTimeout(function(){beep(784,0.3);},260);
+  buzz([60,40,120]);
+  var last=levelIdx>=LEVELS.length-1;
+  $('completeTitle').textContent=last?'👑 全部通關！':'🏁 過關！';
+  $('completeInfo').textContent='第 '+(levelIdx+1)+' 關 '+LEVELS[levelIdx].name+
+    '・用時 '+fmtTime(elapsed)+(isRecord?'・🏆 新紀錄！':'・最佳 '+fmtTime(save.best[levelIdx]));
+  $('btnNext').style.display=last?'none':'';
+  hideAllOverlays();
+  $('completeOverlay').classList.add('show');
+}
+function gameOver(){
+  state='over';
+  beep(196,0.4,'sawtooth',0.12);
+  buzz([120,60,200]);
+  hideAllOverlays();
+  $('overOverlay').classList.add('show');
+}
+
+/* 物理更新 */
+function moverRect(m,t){
+  var off=Math.sin(t*m.speed+m.phase)*m.range;
+  var x=m.x+(m.axis==='x'?off:0), y=m.y+(m.axis==='y'?off:0);
+  return {x:x*TILE,y:y*TILE,w:m.w*TILE,h:m.h*TILE,
+          vx:m.axis==='x'?Math.cos(t*m.speed+m.phase)*m.range*m.speed*TILE:0,
+          vy:m.axis==='y'?Math.cos(t*m.speed+m.phase)*m.range*m.speed*TILE:0};
+}
+function update(dt){
+  elapsed+=dt;
+  if(falling>0){
+    falling-=dt;
+    ball.x+=(fallHole.x-ball.x)*Math.min(1,dt*10);
+    ball.y+=(fallHole.y-ball.y)*Math.min(1,dt*10);
+    if(falling<=0){
+      if(lives<=0) gameOver(); else respawn();
+    }
+    updateHUD();
+    return;
+  }
+  var input=currentInput();
+  var ACCEL=950;
+  ball.vx+=input.x*ACCEL*dt;
+  ball.vy+=input.y*ACCEL*dt;
+  var damp=Math.exp(-1.6*dt); /* 摩擦 */
+  ball.vx*=damp; ball.vy*=damp;
+  var sp=Math.hypot(ball.vx,ball.vy), MAXV=340;
+  if(sp>MAXV){ball.vx*=MAXV/sp;ball.vy*=MAXV/sp;}
+
+  /* 分步移動避免高速穿牆 */
+  var steps=Math.max(1,Math.ceil(sp*dt/(BALL_R*0.6)));
+  var sdt=dt/steps, maxImpact=0;
+  for(var s=0;s<steps;s++){
+    ball.x+=ball.vx*sdt; ball.y+=ball.vy*sdt;
+    var i,impact;
+    for(i=0;i<parsed.walls.length;i++){
+      impact=collideCircleRect(ball,parsed.walls[i],0.35);
+      if(impact>maxImpact)maxImpact=impact;
+    }
+    if(!doorOpen) for(i=0;i<parsed.doors.length;i++){
+      impact=collideCircleRect(ball,parsed.doors[i],0.2);
+      if(impact>maxImpact)maxImpact=impact;
+    }
+    var movers=LEVELS[levelIdx].movers;
+    for(i=0;i<movers.length;i++){
+      var mr=moverRect(movers[i],elapsed);
+      impact=collideCircleRect(ball,mr,0.55);
+      if(impact>0){ ball.vx+=mr.vx*0.35; ball.vy+=mr.vy*0.35; }
+      if(impact>maxImpact)maxImpact=impact;
+    }
+  }
+  wallHitCooldown-=dt;
+  if(maxImpact>150&&wallHitCooldown<=0){
+    beep(140,0.07,'triangle',0.1); buzz(18); wallHitCooldown=0.18;
+  }
+
+  trail.push({x:ball.x,y:ball.y});
+  if(trail.length>14) trail.shift();
+
+  /* 洞判定：球心夠接近洞心才掉下去 */
+  for(var h=0;h<parsed.holes.length;h++){
+    var hole=parsed.holes[h];
+    if(Math.hypot(ball.x-hole.x,ball.y-hole.y)<hole.r*0.62){
+      lives--; falling=0.45; fallHole=hole;
+      beep(320,0.35,'sine',0.16);
+      setTimeout(function(){beep(160,0.3,'sine',0.14);},120);
+      buzz([80,40,80]);
+      toast(lives>0?'掉進洞了！剩 '+lives+' 條命':'掉進洞了！');
+      updateHUD();
+      return;
+    }
+  }
+  /* 星星 */
+  parsed.stars.forEach(function(st){
+    if(!st.taken&&Math.hypot(ball.x-st.x,ball.y-st.y)<BALL_R+11){
+      st.taken=true; starsGot++;
+      beep(880,0.12); buzz(25);
+      toast('⭐ '+starsGot+'/'+parsed.stars.length+
+        (starsGot>=parsed.stars.length?' 星星集齊，往終點旗！':''));
+      updateHUD();
+    }
+  });
+  /* 鑰匙開門 */
+  if(parsed.key&&!parsed.key.taken&&
+     Math.hypot(ball.x-parsed.key.x,ball.y-parsed.key.y)<BALL_R+12){
+    parsed.key.taken=true; hasKey=true; doorOpen=true;
+    beep(1046,0.18); buzz([40,30,60]);
+    toast('🔑 拿到鑰匙，門開了！');
+    updateHUD();
+  }
+  /* 終點旗 */
+  var unlocked=starsGot>=parsed.stars.length;
+  if(unlocked&&Math.hypot(ball.x-parsed.goal.x,ball.y-parsed.goal.y)<24){
+    completeLevel();
+  }
+  $('hudTime').textContent=fmtTime(elapsed);
+}
+
+/* 繪製 */
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function draw(){
+  ctx.fillStyle='#0a0a0a'; ctx.fillRect(0,0,WORLD_W,WORLD_H);
+  for(var gy=0;gy<ROWS;gy++)for(var gx=0;gx<COLS;gx++){
+    if((gx+gy)%2===0){ctx.fillStyle='#101010';ctx.fillRect(gx*TILE,gy*TILE,TILE,TILE);}
+  }
+  if(!parsed) return;
+  /* 起點 */
+  ctx.strokeStyle='#404040'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(parsed.start.x,parsed.start.y,15,0,Math.PI*2); ctx.stroke();
+  /* 牆 */
+  parsed.walls.forEach(function(w){
+    ctx.fillStyle='#1e3a8a'; roundRect(w.x+1.5,w.y+1.5,w.w-3,w.h-3,6); ctx.fill();
+    ctx.strokeStyle='#3b82f6'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='rgba(147,197,253,.35)';
+    roundRect(w.x+5,w.y+4,w.w-10,7,3); ctx.fill();
+  });
+  /* 門 */
+  if(!doorOpen) parsed.doors.forEach(function(d){
+    ctx.fillStyle='#92400e'; roundRect(d.x+1.5,d.y+1.5,d.w-3,d.h-3,5); ctx.fill();
+    ctx.strokeStyle='#f59e0b'; ctx.lineWidth=2; ctx.stroke();
+    ctx.font='20px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('🔒',d.x+d.w/2,d.y+d.h/2+1);
+  });
+  /* 洞 */
+  parsed.holes.forEach(function(hole){
+    var g=ctx.createRadialGradient(hole.x,hole.y,2,hole.x,hole.y,hole.r);
+    g.addColorStop(0,'#000'); g.addColorStop(0.8,'#000'); g.addColorStop(1,'#450a0a');
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(hole.x,hole.y,hole.r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#dc2626'; ctx.lineWidth=2.5; ctx.stroke();
+  });
+  /* 星星與鑰匙 */
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  var bob=Math.sin(performance.now()/300)*2.5;
+  parsed.stars.forEach(function(st){
+    if(st.taken) return;
+    ctx.font='24px sans-serif';
+    ctx.fillText('⭐',st.x,st.y+bob);
+  });
+  if(parsed.key&&!parsed.key.taken){
+    ctx.font='24px sans-serif';
+    ctx.fillText('🔑',parsed.key.x,parsed.key.y-bob);
+  }
+  /* 終點旗 */
+  var unlocked=starsGot>=parsed.stars.length;
+  var gx2=parsed.goal.x, gy2=parsed.goal.y;
+  ctx.fillStyle=unlocked?'rgba(250,204,21,.18)':'rgba(115,115,115,.15)';
+  ctx.beginPath(); ctx.arc(gx2,gy2,24,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=unlocked?'#facc15':'#525252'; ctx.lineWidth=2; ctx.stroke();
+  ctx.strokeStyle='#e5e5e5'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(gx2-8,gy2+16); ctx.lineTo(gx2-8,gy2-18); ctx.stroke();
+  ctx.fillStyle=unlocked?'#22c55e':'#737373';
+  ctx.beginPath();
+  ctx.moveTo(gx2-8,gy2-18); ctx.lineTo(gx2+14,gy2-11); ctx.lineTo(gx2-8,gy2-4);
+  ctx.closePath(); ctx.fill();
+  if(!unlocked){
+    ctx.font='15px sans-serif';
+    ctx.fillText('🔒',gx2+8,gy2+13);
+  }
+  /* 移動障礙 */
+  LEVELS[levelIdx].movers.forEach(function(m){
+    var r=moverRect(m,elapsed);
+    ctx.fillStyle='#c2410c'; roundRect(r.x+1,r.y+1,r.w-2,r.h-2,7); ctx.fill();
+    ctx.strokeStyle='#fb923c'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#fed7aa';
+    var stripes=Math.max(2,Math.floor(r.w/12));
+    for(var i=0;i<stripes;i++) ctx.fillRect(r.x+6+i*12,r.y+5,5,r.h-10);
+  });
+  /* 球的拖尾 */
+  trail.forEach(function(p,i){
+    ctx.fillStyle='rgba(56,189,248,'+(i/trail.length*0.22)+')';
+    ctx.beginPath(); ctx.arc(p.x,p.y,BALL_R*(0.4+i/trail.length*0.55),0,Math.PI*2); ctx.fill();
+  });
+  /* 球 */
+  var scale=falling>0?Math.max(0.1,falling/0.45):1;
+  var br=BALL_R*scale;
+  ctx.fillStyle='rgba(0,0,0,.5)';
+  ctx.beginPath(); ctx.ellipse(ball.x+3,ball.y+br*0.75,br*0.85,br*0.35,0,0,Math.PI*2); ctx.fill();
+  var bg=ctx.createRadialGradient(ball.x-br*0.35,ball.y-br*0.4,2,ball.x,ball.y,br);
+  bg.addColorStop(0,'#f0f9ff'); bg.addColorStop(0.45,'#38bdf8'); bg.addColorStop(1,'#075985');
+  ctx.fillStyle=bg;
+  ctx.beginPath(); ctx.arc(ball.x,ball.y,br,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#bae6fd'; ctx.lineWidth=1.5; ctx.stroke();
+  /* 滾動紋路 */
+  var rot=(ball.x+ball.y)/BALL_R;
+  ctx.fillStyle='rgba(255,255,255,.75)';
+  for(var k=0;k<3;k++){
+    var a=rot+k*Math.PI*2/3;
+    ctx.beginPath();
+    ctx.arc(ball.x+Math.cos(a)*br*0.55,ball.y+Math.sin(a)*br*0.55,br*0.16,0,Math.PI*2);
+    ctx.fill();
+  }
+  /* 拖曳指示 */
+  if(drag.active){
+    var rect=canvas.getBoundingClientRect();
+    var sx=(drag.sx-rect.left)/rect.width*WORLD_W;
+    var sy=(drag.sy-rect.top)/rect.height*WORLD_H;
+    var ex=(drag.x-rect.left)/rect.width*WORLD_W;
+    var ey=(drag.y-rect.top)/rect.height*WORLD_H;
+    ctx.strokeStyle='rgba(250,204,21,.8)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(ex,ey); ctx.stroke();
+    ctx.fillStyle='#facc15';
+    ctx.beginPath(); ctx.arc(ex,ey,7,0,Math.PI*2); ctx.fill();
+  }
+}
+
+/* 主迴圈 */
+var lastTs=performance.now();
+function loop(ts){
+  var dt=Math.min(0.033,(ts-lastTs)/1000);
+  lastTs=ts;
+  if(state==='playing') update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* 拖曳控制（防誤觸：touch-action none + preventDefault + pointer capture） */
+canvas.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  if(state!=='playing') return;
+  drag.active=true; drag.id=e.pointerId;
+  drag.sx=drag.x=e.clientX; drag.sy=drag.y=e.clientY;
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+});
+canvas.addEventListener('pointermove',function(e){
+  if(drag.active&&e.pointerId===drag.id){ e.preventDefault(); drag.x=e.clientX; drag.y=e.clientY; }
+});
+function endDrag(e){
+  if(e.pointerId===drag.id){ drag.active=false; drag.id=null; }
+}
+canvas.addEventListener('pointerup',endDrag);
+canvas.addEventListener('pointercancel',endDrag);
+
+/* 虛擬搖桿 */
+var joyEl=$('joy'), knob=$('joyKnob');
+function joyMove(e){
+  var rect=joyEl.getBoundingClientRect();
+  var cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
+  var dx=e.clientX-cx, dy=e.clientY-cy;
+  var max=rect.width/2-8, m=Math.hypot(dx,dy);
+  if(m>max){dx*=max/m;dy*=max/m;}
+  joy.x=dx/max; joy.y=dy/max;
+  knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+}
+joyEl.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  joy.active=true; joy.id=e.pointerId;
+  try{joyEl.setPointerCapture(e.pointerId);}catch(err){}
+  joyMove(e);
+});
+joyEl.addEventListener('pointermove',function(e){
+  if(joy.active&&e.pointerId===joy.id){ e.preventDefault(); joyMove(e); }
+});
+function endJoy(e){
+  if(e.pointerId===joy.id){
+    joy.active=false; joy.id=null; joy.x=0; joy.y=0;
+    knob.style.transform='translate(-50%,-50%)';
+  }
+}
+joyEl.addEventListener('pointerup',endJoy);
+joyEl.addEventListener('pointercancel',endJoy);
+
+/* 鍵盤備援 */
+window.addEventListener('keydown',function(e){
+  keysDown[e.code]=true;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0) e.preventDefault();
+  if(e.code==='KeyP'||e.code==='Escape'){
+    if(state==='playing') pauseGame(); else if(state==='paused') resumeGame();
+  }
+  if(e.code==='KeyR'&&(state==='playing'||state==='paused')) startLevel(levelIdx);
+});
+window.addEventListener('keyup',function(e){ keysDown[e.code]=false; });
+
+/* 切背景自動暫停 */
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden) pauseGame();
+});
+window.addEventListener('blur',function(){ pauseGame(); });
+document.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+document.addEventListener('touchmove',function(e){ e.preventDefault(); },{passive:false});
+document.addEventListener('gesturestart',function(e){ e.preventDefault(); });
+
+/* 按鈕接線 */
+function refreshSettingButtons(){
+  $('setSound').textContent=save.sound?'開':'關';
+  $('setVibrate').textContent=save.vibrate?'開':'關';
+  $('btnSound').textContent=save.sound?'🔊':'🔇';
+}
+function toggleSound(){ save.sound=!save.sound; persist(); refreshSettingButtons(); if(save.sound)beep(660,0.1); }
+function openSettings(from){
+  settingsFrom=from;
+  if(state==='playing') state='paused';
+  hideAllOverlays();
+  refreshSettingButtons();
+  $('settingsOverlay').classList.add('show');
+}
+function openHelp(from){
+  helpFrom=from;
+  if(state==='playing') state='paused';
+  hideAllOverlays();
+  $('helpOverlay').classList.add('show');
+}
+$('btnTilt').onclick=enableTilt;
+$('btnMenuTilt').onclick=enableTilt;
+$('setTilt').onclick=enableTilt;
+$('btnCalibrate').onclick=calibrate;
+$('setCalibrate').onclick=calibrate;
+$('btnPause').onclick=function(){ if(state==='playing')pauseGame(); else if(state==='paused')resumeGame(); };
+$('btnRestart').onclick=function(){ if(state!=='menu')startLevel(levelIdx); };
+$('btnSound').onclick=toggleSound;
+$('setSound').onclick=toggleSound;
+$('setVibrate').onclick=function(){ save.vibrate=!save.vibrate; persist(); refreshSettingButtons(); buzz(40); };
+$('btnHelp').onclick=function(){ openHelp(state); };
+$('btnMenuHelp').onclick=function(){ openHelp('menu'); };
+$('btnHelpClose').onclick=function(){
+  hideAllOverlays();
+  if(helpFrom==='menu') showMenu();
+  else if(helpFrom==='playing'||helpFrom==='paused'){ state='paused'; $('pauseOverlay').classList.add('show'); }
+};
+$('btnSettings').onclick=function(){ openSettings(state); };
+$('btnMenuSettings').onclick=function(){ openSettings('menu'); };
+$('btnPauseSettings').onclick=function(){ openSettings('paused'); };
+$('btnCompleteSettings').onclick=function(){ openSettings('complete'); };
+$('btnOverSettings').onclick=function(){ openSettings('over'); };
+$('btnSettingsClose').onclick=function(){
+  hideAllOverlays();
+  if(settingsFrom==='menu') showMenu();
+  else if(settingsFrom==='complete') $('completeOverlay').classList.add('show');
+  else if(settingsFrom==='over') $('overOverlay').classList.add('show');
+  else { state='paused'; $('pauseOverlay').classList.add('show'); }
+};
+$('btnBackToMenu').onclick=showMenu;
+$('setRestart').onclick=function(){ startLevel(levelIdx); };
+$('btnContinue').onclick=function(){ startLevel(Math.min(save.unlocked,LEVELS.length)-1); };
+$('btnResume').onclick=resumeGame;
+$('btnPauseRestart').onclick=function(){ startLevel(levelIdx); };
+$('btnNext').onclick=function(){ startLevel(Math.min(LEVELS.length-1,levelIdx+1)); };
+$('btnReplay').onclick=function(){ startLevel(levelIdx); };
+$('btnRetry').onclick=function(){ startLevel(levelIdx); };
+
+loadLevel(0);
+refreshSettingButtons();
+showMenu();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

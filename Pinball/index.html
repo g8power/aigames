@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>3D 彈珠台 Pinball v1</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#000;color:#fff;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;overscroll-behavior:none}
+body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+header{width:min(100vw,480px);padding:8px 12px 2px;display:flex;align-items:center;gap:6px}
+h1{font-size:20px;margin:0;flex:1;letter-spacing:.5px}
+h1 small{color:#ffd54a;font-size:13px}
+.iconbtn{background:#1a1a22;color:#fff;border:1px solid #3a3a4a;border-radius:10px;width:38px;height:38px;font-size:17px;cursor:pointer;touch-action:none}
+.desc{width:min(100vw,480px);padding:0 12px 4px;color:#bbb;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud{width:min(100vw,480px);display:flex;gap:6px;padding:2px 12px 6px;font-size:13px}
+#hud .box{flex:1;background:#111118;border:1px solid #2c2c3c;border-radius:10px;padding:5px 8px;text-align:center}
+#hud b{display:block;font-size:17px;color:#ffd54a}
+#wrap{position:relative;width:min(100vw,480px);flex:1;min-height:0;display:flex;justify-content:center}
+canvas{display:block;touch-action:none;border-radius:14px;background:#05050a}
+#banner{position:absolute;top:12%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:800;color:#ffd54a;text-shadow:0 2px 10px #000;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+#controls{width:min(100vw,480px);display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+.ctl{flex:1;height:64px;border-radius:16px;border:1px solid #44445c;background:linear-gradient(#2a2a3d,#171724);color:#fff;font-size:17px;font-weight:700;cursor:pointer;touch-action:none}
+.ctl:active,.ctl.on{background:linear-gradient(#ffcf4d,#e89b00);color:#201600}
+#btnLaunch{flex:1.15;background:linear-gradient(#5c1d3d,#33101f);border-color:#8a3560}
+#btnLaunch:active,#btnLaunch.on{background:linear-gradient(#ff5e8a,#c2184f);color:#fff}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:20;padding:18px}
+.modal.show{display:flex}
+.card{background:#14141e;border:1px solid #3a3a52;border-radius:18px;padding:20px;width:min(92vw,400px);max-height:86dvh;overflow:auto;line-height:1.65;font-size:15px}
+.card h2{margin:0 0 10px;font-size:20px}
+.card button,.card a.btn{display:block;width:100%;margin:9px 0;padding:12px;border-radius:12px;border:1px solid #44445c;background:#222233;color:#fff;font-size:16px;text-align:center;text-decoration:none;cursor:pointer}
+.card .primary{background:#e89b00;color:#201600;font-weight:800;border-color:#e89b00}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎱 3D 彈珠台 <small>v1</small></h1>
+  <button class="iconbtn" id="btnPause" title="暫停">⏸</button>
+  <button class="iconbtn" id="btnSound" title="音效">🔊</button>
+  <button class="iconbtn" id="btnHelp" title="玩法">❓</button>
+  <button class="iconbtn" id="btnSettings" title="設定">⚙️</button>
+</header>
+<div class="desc">長按發射蓄力、左右擋板擊球，亮齊三燈衝倍率！</div>
+<div id="hud">
+  <div class="box">分數<b id="score">0</b></div>
+  <div class="box">最高<b id="high">0</b></div>
+  <div class="box">球<b id="balls">●●●</b></div>
+  <div class="box">倍率<b id="mult">×1</b></div>
+  <div class="box">連擊<b id="combo">0</b></div>
+</div>
+<div id="wrap"><canvas id="game"></canvas><div id="banner"></div></div>
+<div id="controls">
+  <button class="ctl" id="btnL">◀ 左擋板</button>
+  <button class="ctl" id="btnLaunch">🚀 發射<br><small style="font-size:11px;font-weight:400">長按蓄力</small></button>
+  <button class="ctl" id="btnR">右擋板 ▶</button>
+</div>
+
+<div class="modal" id="helpModal"><div class="card">
+  <h2>❓ 玩法說明</h2>
+  <p>🚀 <b>發射</b>：球在右側發射道時，長按「發射」蓄力，放開射出。蓄太少會掉回來，可重新蓄力。</p>
+  <p>🏓 <b>擋板</b>：點台面左／右半邊、按下方左右按鈕，或鍵盤 <b>Z</b>／<b>/</b>、<b>←</b>／<b>→</b>。空格或 ↓ 長按蓄力發射，P 暫停。</p>
+  <p>🔵 <b>圓形彈射器</b>：撞到得分並強力反彈，短時間連續命中累積連擊加分。</p>
+  <p>💡 <b>目標燈</b>：左側 3 顆燈全部亮起，倍率 +1（最高 ×5），掉球後倍率歸 ×1。</p>
+  <p>🛝 <b>環道 Ramp</b>：球進右側紫色洞口會沿高架環道繞台一圈，從左上出口落回，大額加分。</p>
+  <p>⚪ 共 3 顆球，球從擋板中間掉下去就少一顆。別讓它掉！</p>
+  <button class="primary" data-close="helpModal">知道了</button>
+</div></div>
+
+<div class="modal" id="settingsModal"><div class="card">
+  <h2>⚙️ 設定 <small style="color:#ffd54a">v1</small></h2>
+  <button id="setSound">🔊 音效：開</button>
+  <button id="setRestart">🔄 重新開始</button>
+  <a class="btn" href="../index.html">🏠 返回遊戲列表</a>
+  <button class="primary" data-close="settingsModal">關閉</button>
+</div></div>
+
+<div class="modal" id="pauseModal"><div class="card">
+  <h2>⏸ 已暫停</h2>
+  <button class="primary" id="resumeBtn">▶ 繼續</button>
+  <button id="pauseRestart">🔄 重新開始</button>
+  <a class="btn" href="../index.html">🏠 返回遊戲列表</a>
+</div></div>
+
+<div class="modal" id="overModal"><div class="card">
+  <h2>🏁 遊戲結束</h2>
+  <p id="overText" style="font-size:18px"></p>
+  <button class="primary" id="againBtn">🔄 再來一局</button>
+  <a class="btn" href="../index.html">🏠 返回遊戲列表</a>
+</div></div>
+
+<script>
+'use strict';
+/* ================= 物理核心（純邏輯，可在 Node 測試） =================
+   台面座標：x 0..400（左→右），y 0..720（遠端→近端，球往 +y 滑下） */
+var TW = 400, TH = 720, GRAV = 900, BALL_R = 11;
+
+var WALLS = [
+  // 外框與頂部弧（線段擋牆）
+  {x1:18,y1:640,x2:18,y2:150}, {x1:18,y1:150,x2:42,y2:78},
+  {x1:42,y1:78,x2:105,y2:36}, {x1:105,y1:36,x2:200,y2:24},
+  {x1:200,y1:24,x2:292,y2:32}, {x1:292,y1:32,x2:344,y2:54},
+  {x1:344,y1:54,x2:374,y2:96}, {x1:374,y1:96,x2:382,y2:160},
+  {x1:382,y1:160,x2:382,y2:682}, {x1:382,y1:682,x2:352,y2:682},
+  // 發射道隔牆
+  {x1:352,y1:682,x2:352,y2:155},
+  // 下方漏斗導牆（導向擋板）
+  {x1:18,y1:512,x2:94,y2:606}, {x1:352,y1:512,x2:306,y2:606},
+  // 彈弓 slingshot 斜牆
+  {x1:66,y1:452,x2:132,y2:532,sling:true}, {x1:66,y1:452,x2:66,y2:512},
+  {x1:334,y1:452,x2:268,y2:532,sling:true}, {x1:334,y1:452,x2:334,y2:512},
+  // 環道入口導牆
+  {x1:352,y1:268,x2:316,y2:300}
+];
+var BUMPERS = [
+  {x:118,y:212,r:27,color:'#29b6f6'}, {x:200,y:158,r:27,color:'#ffd54a'},
+  {x:278,y:222,r:27,color:'#ff5e8a'}
+];
+var TARGETS = [ {x:46,y:292,r:14}, {x:46,y:356,r:14}, {x:46,y:420,r:14} ];
+var POSTS = [ {x:78,y:330,r:8}, {x:322,y:392,r:8}, {x:200,y:300,r:8} ];
+var RAMP = {x:316,y:330,r:19, exitX:66,exitY:196,exitVX:170,exitVY:120};
+
+function makeFlipper(side){
+  return side==='L'
+    ? {side:'L',px:128,py:642,len:62,rest:0.55,active:-0.55,angle:0.55,omega:0,pressed:false}
+    : {side:'R',px:272,py:642,len:62,rest:Math.PI-0.55,active:Math.PI+0.55,angle:Math.PI-0.55,omega:0,pressed:false};
+}
+function flipperTip(f){ return {x:f.px+Math.cos(f.angle)*f.len, y:f.py+Math.sin(f.angle)*f.len}; }
+
+function newGame(){
+  return {
+    ball:{x:367,y:650,vx:0,vy:0,r:BALL_R,mode:'ready',z:0,rampT:0},
+    score:0, ballsLeft:3, multiplier:1, combo:0, comboTimer:0,
+    lights:[false,false,false], charge:0, charging:false,
+    flippers:{L:makeFlipper('L'),R:makeFlipper('R')},
+    bumperFlash:[0,0,0], targetFlash:[0,0,0], gameOver:false,
+    events:[], time:0, stuckT:0
+  };
+}
+function addScore(s,base,label){
+  var pts = base*s.multiplier + s.combo*10;
+  s.score += pts;
+  s.events.push({type:'score',pts:pts,label:label||''});
+  return pts;
+}
+function hitCombo(s){ s.combo++; s.comboTimer=2.5; }
+
+function launch(s,power){
+  if(s.ball.mode!=='ready' || s.gameOver) return false;
+  power = Math.max(0,Math.min(1,power));
+  s.ball.mode='play'; s.ball.vx=0; s.ball.vy=-(620+880*power); // 蓄太少衝不到頂、掉回待發
+  s.charge=0; s.charging=false;
+  s.events.push({type:'launch',power:power});
+  return true;
+}
+function setFlipper(s,side,pressed){
+  var f=s.flippers[side]; if(!f) return;
+  if(pressed && !f.pressed) s.events.push({type:'flipper',side:side});
+  f.pressed=!!pressed;
+}
+function resetBall(s){
+  s.ball.x=367; s.ball.y=650; s.ball.vx=0; s.ball.vy=0; s.ball.z=0;
+  s.ball.mode = s.gameOver ? 'over' : 'ready'; s.charge=0; s.charging=false;
+}
+function drain(s){
+  s.ballsLeft--; s.combo=0; s.multiplier=1; s.lights=[false,false,false];
+  s.events.push({type:'drain',ballsLeft:s.ballsLeft});
+  if(s.ballsLeft<=0){ s.gameOver=true; s.events.push({type:'gameover',score:s.score}); }
+  resetBall(s);
+}
+
+/* 圓 vs 線段：推出並反射，回傳是否碰撞與法線 */
+function collideSegment(b,w,rest){
+  var dx=w.x2-w.x1, dy=w.y2-w.y1, len2=dx*dx+dy*dy||1;
+  var t=Math.max(0,Math.min(1,((b.x-w.x1)*dx+(b.y-w.y1)*dy)/len2));
+  var cx=w.x1+dx*t, cy=w.y1+dy*t;
+  var ox=b.x-cx, oy=b.y-cy, d=Math.hypot(ox,oy), min=b.r+(w.thick||2);
+  if(d>=min) return null;
+  if(d<0.001){ ox=-dy; oy=dx; d=Math.hypot(ox,oy)||1; }
+  var nx=ox/d, ny=oy/d;
+  b.x=cx+nx*min; b.y=cy+ny*min;
+  var vn=b.vx*nx+b.vy*ny;
+  if(vn<0){ b.vx-=(1+rest)*vn*nx; b.vy-=(1+rest)*vn*ny; }
+  return {nx:nx,ny:ny,t:t,cx:cx,cy:cy,impact:-vn};
+}
+function collideCircle(b,c,rest,boost){
+  var ox=b.x-c.x, oy=b.y-c.y, d=Math.hypot(ox,oy), min=b.r+c.r;
+  if(d>=min) return null;
+  if(d<0.001){ ox=0; oy=-1; d=1; }
+  var nx=ox/d, ny=oy/d;
+  b.x=c.x+nx*min; b.y=c.y+ny*min;
+  var vn=b.vx*nx+b.vy*ny;
+  if(vn<0){ b.vx-=(1+rest)*vn*nx; b.vy-=(1+rest)*vn*ny; }
+  if(boost){
+    var sp=b.vx*nx+b.vy*ny;
+    if(sp<boost){ b.vx+=(boost-sp)*nx; b.vy+=(boost-sp)*ny; }
+  }
+  return {nx:nx,ny:ny};
+}
+
+function stepFlipper(f,dt){
+  var target=f.pressed?f.active:f.rest;
+  var speed=f.pressed?22:11;               // rad/s，揮起快、落下慢
+  var diff=target-f.angle, max=speed*dt;
+  var move=Math.max(-max,Math.min(max,diff));
+  f.angle+=move; f.omega=dt>0?move/dt:0;
+}
+
+function step(s,dt){
+  if(s.gameOver) return s;
+  s.time+=dt;
+  if(s.comboTimer>0){ s.comboTimer-=dt; if(s.comboTimer<=0) s.combo=0; }
+  for(var i=0;i<3;i++){ if(s.bumperFlash[i]>0)s.bumperFlash[i]-=dt; if(s.targetFlash[i]>0)s.targetFlash[i]-=dt; }
+  stepFlipper(s.flippers.L,dt); stepFlipper(s.flippers.R,dt);
+  var b=s.ball;
+  if(b.mode==='ready'||b.mode==='over') return s;
+
+  if(b.mode==='ramp'){
+    b.rampT+=dt/0.95;
+    var t=Math.min(1,b.rampT);
+    // 貝茲環道：入口 → 右上 → 頂部 → 左上出口，z 為高度
+    var p0={x:RAMP.x,y:RAMP.y},p1={x:368,y:120},p2={x:200,y:52},p3={x:RAMP.exitX,y:RAMP.exitY};
+    var mt=1-t;
+    b.x=mt*mt*mt*p0.x+3*mt*mt*t*p1.x+3*mt*t*t*p2.x+t*t*t*p3.x;
+    b.y=mt*mt*mt*p0.y+3*mt*mt*t*p1.y+3*mt*t*t*p2.y+t*t*t*p3.y;
+    b.z=Math.sin(t*Math.PI)*46+14;
+    if(t>=1){
+      b.mode='play'; b.z=0; b.x=RAMP.exitX; b.y=RAMP.exitY;
+      b.vx=RAMP.exitVX; b.vy=RAMP.exitVY;
+      s.events.push({type:'rampExit'});
+    }
+    return s;
+  }
+
+  // 子步進防穿牆
+  var steps=Math.max(1,Math.ceil(dt/0.004)), h=dt/steps;
+  for(var k=0;k<steps;k++){
+    b.vy+=GRAV*h;
+    // 頂部軌道導引：發射道衝上頂端時順弧往左繞
+    if(b.x>322 && b.y<175 && b.vy<60) b.vx-=1050*h;
+    var sp=Math.hypot(b.vx,b.vy);
+    if(sp>1450){ b.vx*=1450/sp; b.vy*=1450/sp; }
+    b.x+=b.vx*h; b.y+=b.vy*h;
+
+    for(var wi=0;wi<WALLS.length;wi++){
+      var hit=collideSegment(b,WALLS[wi],0.62);
+      if(hit && WALLS[wi].sling && hit.impact>60){
+        b.vx+=hit.nx*260; b.vy+=hit.ny*260-60;
+        hitCombo(s); addScore(s,50,'彈弓');
+        s.events.push({type:'sling'});
+      } else if(hit && hit.impact>240){
+        s.events.push({type:'wall'});
+      }
+    }
+    for(var bi=0;bi<BUMPERS.length;bi++){
+      if(collideCircle(b,BUMPERS[bi],0.9,470)){
+        s.bumperFlash[bi]=0.22; hitCombo(s); addScore(s,100,'彈射器');
+        s.events.push({type:'bumper',index:bi});
+      }
+    }
+    for(var ti=0;ti<TARGETS.length;ti++){
+      if(collideCircle(b,TARGETS[ti],0.7,330)){
+        s.targetFlash[ti]=0.3; hitCombo(s);
+        if(!s.lights[ti]){
+          s.lights[ti]=true; addScore(s,250,'目標燈');
+          s.events.push({type:'target',index:ti});
+          if(s.lights.every(function(v){return v;})){
+            if(s.multiplier<5) s.multiplier++;
+            s.lights=[false,false,false];
+            addScore(s,500,'三燈全亮');
+            s.events.push({type:'multiplier',value:s.multiplier});
+          }
+        } else { addScore(s,50,'目標燈'); s.events.push({type:'target',index:ti}); }
+      }
+    }
+    for(var pi=0;pi<POSTS.length;pi++) collideCircle(b,POSTS[pi],0.8,0);
+
+    // 環道入口
+    if(Math.hypot(b.x-RAMP.x,b.y-RAMP.y)<RAMP.r && b.x<352){
+      b.mode='ramp'; b.rampT=0; hitCombo(s); addScore(s,500,'環道');
+      s.events.push({type:'ramp'});
+      return s;
+    }
+
+    // 擋板（粗線段 + 揮動表面速度）
+    ['L','R'].forEach(function(side){
+      var f=s.flippers[side], tip=flipperTip(f);
+      var seg={x1:f.px,y1:f.py,x2:tip.x,y2:tip.y,thick:9};
+      var fh=collideSegment(b,seg,0.35);
+      if(fh){
+        var dist=Math.hypot(fh.cx-f.px,fh.cy-f.py);
+        var surf=Math.abs(f.omega)*dist;      // 接觸點表面速度
+        var kicking=(side==='L'&&f.omega<-2)||(side==='R'&&f.omega>2);
+        if(kicking && fh.ny<0.4){
+          b.vy=-(430+surf*0.85);
+          b.vx+=(side==='L'?1:-1)*(60+dist*2.2);
+          s.events.push({type:'flipperHit',side:side});
+        } else if(f.pressed && fh.ny<-0.2 && b.vy>-120){
+          b.vy=-260; // 擋板舉著時輕托，避免球黏住
+        }
+      }
+    });
+
+    // 發射道底部：蓄力不足掉回 → 重新待發
+    if(b.x>352 && b.y>648 && b.vy>0){ resetBall(s); s.events.push({type:'relaunched'}); return s; }
+    // 掉球
+    if(b.y>TH+14){ drain(s); return s; }
+    // 保底防卡球
+    if(Math.hypot(b.vx,b.vy)<24 && b.y<600){ s.stuckT+=h; if(s.stuckT>3){ b.vx+=140; b.vy+=80; s.stuckT=0; } }
+    else s.stuckT=0;
+  }
+  return s;
+}
+
+if(typeof module!=='undefined' && module.exports){
+  module.exports={newGame:newGame,step:step,launch:launch,setFlipper:setFlipper,
+    WALLS:WALLS,BUMPERS:BUMPERS,TARGETS:TARGETS,RAMP:RAMP,flipperTip:flipperTip};
+}
+
+/* ================= 畫面與操作（瀏覽器） ================= */
+if(typeof document!=='undefined'){
+var canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+var state=newGame(), paused=false, soundOn=true, chargeStart=0;
+var high=+(localStorage.getItem('pinballHighV1')||0);
+try{ soundOn=localStorage.getItem('pinballSoundV1')!=='0'; }catch(e){}
+var $=function(id){return document.getElementById(id);};
+
+/* 偽3D透視投影：台面 (x,y) → 螢幕，遠小近大、遠端壓縮 */
+var VW=420, VH=740;
+function proj(x,y,z){
+  var t=Math.max(0,Math.min(1,y/TH));
+  var scale=0.60+0.50*t;                        // 遠 0.60 → 近 1.10
+  return {
+    x: VW/2 + (x-TW/2)*scale,
+    y: 46 + Math.pow(t,1.14)*(VH-96) - (z||0)*scale,
+    s: scale
+  };
+}
+function resize(){
+  var wrap=$('wrap'), availH=wrap.clientHeight||window.innerHeight*0.62;
+  var w=Math.min(wrap.clientWidth, availH*VW/VH);
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.style.width=w+'px'; canvas.style.height=(w*VH/VW)+'px';
+  canvas.width=VW*dpr; canvas.height=VH*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize',resize);
+
+function line(x1,y1,x2,y2,z){ var a=proj(x1,y1,z),b=proj(x2,y2,z);
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke(); }
+function poly(pts,z,fill){ ctx.beginPath();
+  pts.forEach(function(p,i){ var q=proj(p[0],p[1],z); i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y); });
+  ctx.closePath(); if(fill)ctx.fill(); else ctx.stroke(); }
+
+function draw(){
+  ctx.clearRect(0,0,VW,VH);
+  var g=ctx.createLinearGradient(0,0,0,VH);
+  g.addColorStop(0,'#0a0a18'); g.addColorStop(1,'#05050a');
+  ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+
+  // 台面（梯形透視）+ 側裙厚度
+  poly([[10,700],[390,700],[390,716],[10,716]],0); ctx.fillStyle='#1c1030'; ctx.fill();
+  var tg=ctx.createLinearGradient(0,40,0,VH);
+  tg.addColorStop(0,'#232a5e'); tg.addColorStop(.55,'#1a1f4a'); tg.addColorStop(1,'#2b1650');
+  poly([[14,14],[386,14],[386,706],[14,706]],0); ctx.fillStyle=tg; ctx.fill();
+  ctx.strokeStyle='rgba(140,160,255,.25)'; ctx.lineWidth=1;
+  for(var gy=90;gy<700;gy+=76) line(18,gy,382,gy,0);
+  // 發射道底色
+  poly([[352,150],[382,150],[382,682],[352,682]],0);
+  ctx.fillStyle='rgba(255,94,138,.13)'; ctx.fill();
+
+  // 環道 ramp（高架，含支柱與陰影）
+  ctx.lineCap='round';
+  var rampPts=[];
+  for(var ri=0;ri<=28;ri++){ var t=ri/28,mt=1-t;
+    rampPts.push([
+      mt*mt*mt*RAMP.x+3*mt*mt*t*368+3*mt*t*t*200+t*t*t*RAMP.exitX,
+      mt*mt*mt*RAMP.y+3*mt*mt*t*120+3*mt*t*t*52+t*t*t*RAMP.exitY,
+      Math.sin(t*Math.PI)*46+14]); }
+  ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=17;
+  ctx.beginPath(); rampPts.forEach(function(p,i){var q=proj(p[0],p[1],0);i?ctx.lineTo(q.x,q.y+5):ctx.moveTo(q.x,q.y+5);}); ctx.stroke();
+  rampPts.forEach(function(p,i){ if(i%7===0){ ctx.strokeStyle='rgba(200,180,255,.5)';ctx.lineWidth=3;
+    var a=proj(p[0],p[1],0),b2=proj(p[0],p[1],p[2]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b2.x,b2.y);ctx.stroke(); }});
+  ctx.strokeStyle='rgba(168,110,255,.85)'; ctx.lineWidth=15;
+  ctx.beginPath(); rampPts.forEach(function(p,i){var q=proj(p[0],p[1],p[2]);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}); ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=2;
+  ctx.beginPath(); rampPts.forEach(function(p,i){var q=proj(p[0],p[1],p[2]+4);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}); ctx.stroke();
+  // 環道洞口
+  var hole=proj(RAMP.x,RAMP.y,0);
+  ctx.fillStyle='#12041f'; ctx.beginPath();
+  ctx.ellipse(hole.x,hole.y,RAMP.r*hole.s,RAMP.r*hole.s*0.72,0,0,7); ctx.fill();
+  ctx.strokeStyle='#c39bff'; ctx.lineWidth=3; ctx.stroke();
+  ctx.fillStyle='#e6d5ff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('RAMP',hole.x,hole.y+3);
+
+  // 目標燈（立柱 + 燈泡高度）
+  TARGETS.forEach(function(tg2,i){
+    var base=proj(tg2.x,tg2.y,0), top=proj(tg2.x,tg2.y,20);
+    ctx.strokeStyle='#555'; ctx.lineWidth=5; ctx.beginPath();
+    ctx.moveTo(base.x,base.y); ctx.lineTo(top.x,top.y); ctx.stroke();
+    var lit=state.lights[i]||state.targetFlash[i]>0;
+    ctx.fillStyle=lit?'#ffe082':'#4a4030';
+    if(lit){ ctx.shadowColor='#ffd54a'; ctx.shadowBlur=18; }
+    ctx.beginPath(); ctx.arc(top.x,top.y,tg2.r*top.s,0,7); ctx.fill(); ctx.shadowBlur=0;
+    ctx.strokeStyle='#ffd54a'; ctx.lineWidth=2; ctx.stroke();
+  });
+
+  // 彈射器 bumper（圓柱：陰影→柱身→頂蓋）
+  BUMPERS.forEach(function(bp,i){
+    var base=proj(bp.x,bp.y,0), top=proj(bp.x,bp.y,24), r=bp.r*base.s;
+    ctx.fillStyle='rgba(0,0,0,.45)'; ctx.beginPath();
+    ctx.ellipse(base.x,base.y+4,r,r*0.6,0,0,7); ctx.fill();
+    ctx.fillStyle='#26304d'; ctx.fillRect(base.x-r,top.y,r*2,base.y-top.y);
+    ctx.beginPath(); ctx.ellipse(base.x,base.y,r,r*0.6,0,0,Math.PI); ctx.fill();
+    var flash=state.bumperFlash[i]>0;
+    ctx.fillStyle=flash?'#ffffff':bp.color;
+    if(flash){ ctx.shadowColor=bp.color; ctx.shadowBlur=26; }
+    ctx.beginPath(); ctx.ellipse(top.x,top.y,r,r*0.78,0,0,7); ctx.fill(); ctx.shadowBlur=0;
+    ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=2.5; ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.9)'; ctx.beginPath();
+    ctx.arc(top.x,top.y,r*0.34,0,7); ctx.fill();
+  });
+  POSTS.forEach(function(p){ var q=proj(p.x,p.y,12);
+    ctx.fillStyle='#cfd8ff'; ctx.beginPath(); ctx.arc(q.x,q.y,p.r*q.s,0,7); ctx.fill(); });
+
+  // 牆（先畫立面陰影，再畫頂緣）
+  WALLS.forEach(function(w){
+    ctx.strokeStyle='rgba(0,0,0,.5)'; ctx.lineWidth=7; line(w.x1,w.y1,w.x2,w.y2,0);
+    ctx.strokeStyle=w.sling?'#ffb74d':'#8fa2ff'; ctx.lineWidth=w.sling?5:4;
+    line(w.x1,w.y1,w.x2,w.y2,13);
+    ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=1.4;
+    line(w.x1,w.y1,w.x2,w.y2,15);
+  });
+
+  // 發射拉桿 + 蓄力
+  var pl=proj(367,668,0), charge=state.charging?state.charge:0;
+  ctx.strokeStyle='#ff5e8a'; ctx.lineWidth=4; ctx.beginPath();
+  for(var si=0;si<6;si++){ var yy=pl.y+si*5+charge*14;
+    si?ctx.lineTo(pl.x+(si%2?7:-7),yy):ctx.moveTo(pl.x-7,yy); }
+  ctx.stroke();
+  if(state.ball.mode==='ready'){
+    ctx.fillStyle='rgba(255,255,255,.15)'; ctx.fillRect(VW-26,150,12,300);
+    ctx.fillStyle=charge>0.8?'#ff5252':'#ffd54a';
+    ctx.fillRect(VW-26,150+300*(1-charge),12,300*charge);
+    ctx.fillStyle='#fff'; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('蓄力',VW-20,140);
+  }
+
+  // 擋板 flipper（陰影 + 本體 + 軸心）
+  ['L','R'].forEach(function(side){
+    var f=state.flippers[side], tip=flipperTip(f);
+    var a=proj(f.px,f.py,0), b2=proj(tip.x,tip.y,0);
+    ctx.strokeStyle='rgba(0,0,0,.5)'; ctx.lineWidth=17; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(a.x,a.y+5); ctx.lineTo(b2.x,b2.y+5); ctx.stroke();
+    var a2=proj(f.px,f.py,12), b3=proj(tip.x,tip.y,12);
+    var fg=ctx.createLinearGradient(a2.x,a2.y,b3.x,b3.y);
+    fg.addColorStop(0,'#ffd54a'); fg.addColorStop(1,'#ff8f00');
+    ctx.strokeStyle=fg; ctx.lineWidth=15;
+    ctx.beginPath(); ctx.moveTo(a2.x,a2.y); ctx.lineTo(b3.x,b3.y); ctx.stroke();
+    ctx.fillStyle='#fff3d6'; ctx.beginPath(); ctx.arc(a2.x,a2.y,8,0,7); ctx.fill();
+  });
+
+  // 球（地面陰影 + 高度偏移 + 金屬光澤）
+  var b=state.ball, sh=proj(b.x,b.y,0), bp2=proj(b.x,b.y,10+b.z), br=b.r*bp2.s;
+  ctx.fillStyle='rgba(0,0,0,.5)'; ctx.beginPath();
+  ctx.ellipse(sh.x,sh.y+3,br*0.95,br*0.5,0,0,7); ctx.fill();
+  var bg=ctx.createRadialGradient(bp2.x-br*0.35,bp2.y-br*0.4,br*0.15,bp2.x,bp2.y,br);
+  bg.addColorStop(0,'#ffffff'); bg.addColorStop(.55,'#c9d2e8'); bg.addColorStop(1,'#5a6a8c');
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(bp2.x,bp2.y,br,0,7); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.95)'; ctx.beginPath();
+  ctx.arc(bp2.x-br*0.35,bp2.y-br*0.4,br*0.22,0,7); ctx.fill();
+}
+
+/* ---- 音效（gesture 後建立）與震動 ---- */
+var AC=null;
+function audio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+function beep(freq,dur,type,vol){
+  if(!soundOn) return; var ac=audio(); if(!ac) return;
+  var o=ac.createOscillator(), gn=ac.createGain();
+  o.type=type||'square'; o.frequency.value=freq;
+  gn.gain.setValueAtTime(vol||0.06,ac.currentTime);
+  gn.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+(dur||0.08));
+  o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime+(dur||0.08));
+}
+function buzz(ms){ if(navigator.vibrate) navigator.vibrate(ms); }
+var bannerTimer=0;
+function banner(text){ var el=$('banner'); el.textContent=text; el.style.opacity=1;
+  clearTimeout(bannerTimer); bannerTimer=setTimeout(function(){el.style.opacity=0;},1100); }
+
+function handleEvents(){
+  state.events.forEach(function(ev){
+    if(ev.type==='bumper'){ beep(520+state.combo*40,0.09,'square',0.07); buzz(18); }
+    else if(ev.type==='target'){ beep(880,0.12,'sine',0.08); buzz(25); banner('💡 目標燈亮！'); }
+    else if(ev.type==='multiplier'){ beep(1180,0.25,'sine',0.1); buzz([40,40,60]); banner('🔥 三燈全亮 倍率 ×'+ev.value); }
+    else if(ev.type==='ramp'){ beep(660,0.3,'sawtooth',0.05); buzz(35); banner('🛝 環道！+'+(500*state.multiplier)); }
+    else if(ev.type==='sling'){ beep(300,0.07,'square',0.05); buzz(12); }
+    else if(ev.type==='wall'){ beep(180,0.05,'triangle',0.035); }
+    else if(ev.type==='flipper'){ beep(240,0.04,'triangle',0.04); }
+    else if(ev.type==='flipperHit'){ beep(420,0.06,'square',0.05); buzz(10); }
+    else if(ev.type==='launch'){ beep(200+ev.power*500,0.18,'sawtooth',0.06); buzz(20); }
+    else if(ev.type==='relaunched'){ banner('蓄力不足，再試一次'); }
+    else if(ev.type==='drain'){ beep(140,0.35,'sawtooth',0.07); buzz([60,40,80]);
+      banner(ev.ballsLeft>0?'💧 掉球！剩 '+ev.ballsLeft+' 顆':'💧 最後一顆掉了'); }
+    else if(ev.type==='gameover'){
+      if(state.score>high){ high=state.score; localStorage.setItem('pinballHighV1',high); }
+      $('overText').innerHTML='分數 <b style="color:#ffd54a">'+state.score+'</b>　最高 '+high;
+      $('overModal').classList.add('show');
+    }
+  });
+  state.events.length=0;
+}
+function updateHUD(){
+  $('score').textContent=state.score;
+  $('high').textContent=Math.max(high,state.score);
+  $('balls').textContent='●'.repeat(Math.max(0,state.ballsLeft))||'—';
+  $('mult').textContent='×'+state.multiplier;
+  $('combo').textContent=state.combo;
+}
+
+/* ---- 主迴圈 ---- */
+var last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(0.033,(now-last)/1000); last=now;
+  if(!paused){
+    if(state.charging && state.ball.mode==='ready')
+      state.charge=Math.min(1,(now-chargeStart)/1100);
+    step(state,dt);
+    handleEvents(); updateHUD();
+  }
+  draw();
+}
+function restart(){
+  state=newGame(); paused=false;
+  ['overModal','pauseModal','settingsModal'].forEach(function(id){$(id).classList.remove('show');});
+  updateHUD(); banner('🚀 長按發射蓄力！');
+}
+function setPaused(p){
+  if(state.gameOver) return;
+  paused=p; $('pauseModal').classList.toggle('show',p);
+  $('btnPause').textContent=p?'▶':'⏸';
+}
+function syncSound(){
+  $('btnSound').textContent=soundOn?'🔊':'🔇';
+  $('setSound').textContent=soundOn?'🔊 音效：開':'🔇 音效：關';
+  try{ localStorage.setItem('pinballSoundV1',soundOn?'1':'0'); }catch(e){}
+}
+
+/* ---- 操作：多點觸控（pointerId 對應動作） ---- */
+var pointers={};
+function pressAction(action,down){
+  audio();
+  if(action==='L'||action==='R'){
+    setFlipper(state,action,down);
+    $(action==='L'?'btnL':'btnR').classList.toggle('on',down);
+  }else if(action==='launch'){
+    $('btnLaunch').classList.toggle('on',down);
+    if(down && state.ball.mode==='ready' && !paused){
+      state.charging=true; state.charge=0; chargeStart=performance.now();
+    }else if(!down && state.charging){
+      launch(state,state.charge);
+    }
+  }
+}
+function bindHold(el,action){
+  el.addEventListener('pointerdown',function(e){ e.preventDefault();
+    el.setPointerCapture&&e.pointerId!==undefined&&el.setPointerCapture(e.pointerId);
+    pointers[e.pointerId]=action; pressAction(action,true); });
+  ['pointerup','pointercancel'].forEach(function(ev){
+    el.addEventListener(ev,function(e){ e.preventDefault();
+      if(pointers[e.pointerId]===action){ delete pointers[e.pointerId]; pressAction(action,false); } }); });
+}
+bindHold($('btnL'),'L'); bindHold($('btnR'),'R'); bindHold($('btnLaunch'),'launch');
+canvas.addEventListener('pointerdown',function(e){ e.preventDefault(); audio();
+  var r=canvas.getBoundingClientRect();
+  var action=(e.clientX-r.left)<r.width/2?'L':'R';
+  pointers[e.pointerId]=action; pressAction(action,true); });
+['pointerup','pointercancel'].forEach(function(ev){
+  canvas.addEventListener(ev,function(e){
+    if(pointers[e.pointerId]){ pressAction(pointers[e.pointerId],false); delete pointers[e.pointerId]; } }); });
+
+var keyMap={z:'L',Z:'L',ArrowLeft:'L','/':'R',ArrowRight:'R',' ':'launch',ArrowDown:'launch'};
+window.addEventListener('keydown',function(e){
+  if(e.key==='p'||e.key==='P'||e.key==='Escape'){ setPaused(!paused); return; }
+  var a=keyMap[e.key]; if(a&&!e.repeat){ e.preventDefault(); pressAction(a,true); }
+});
+window.addEventListener('keyup',function(e){
+  var a=keyMap[e.key]; if(a){ e.preventDefault(); pressAction(a,false); }
+});
+
+$('btnPause').onclick=function(){ audio(); setPaused(!paused); };
+$('btnSound').onclick=function(){ soundOn=!soundOn; syncSound(); if(soundOn)beep(660,0.08); };
+$('setSound').onclick=function(){ soundOn=!soundOn; syncSound(); };
+$('btnHelp').onclick=function(){ $('helpModal').classList.add('show'); };
+$('btnSettings').onclick=function(){ $('settingsModal').classList.add('show'); };
+$('setRestart').onclick=restart; $('pauseRestart').onclick=restart; $('againBtn').onclick=restart;
+$('resumeBtn').onclick=function(){ setPaused(false); };
+document.querySelectorAll('[data-close]').forEach(function(b){
+  b.onclick=function(){ $(b.getAttribute('data-close')).classList.remove('show'); }; });
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden && !state.gameOver && state.ball.mode==='play') setPaused(true);
+});
+document.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+
+resize(); syncSound(); updateHUD();
+setTimeout(resize,60);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
