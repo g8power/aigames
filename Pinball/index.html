@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🍥 忍者彈珠台 v8 木葉村</title>
+<title>🍥 忍者彈珠台 v9 木葉村</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:#000;color:#fff;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;overscroll-behavior:none}
@@ -58,7 +58,7 @@ h1 small{color:#ffd54a;font-size:12px}
 </head>
 <body>
 <header>
-  <h1>🍥 忍者彈珠台 <small>v8</small></h1>
+  <h1>🍥 忍者彈珠台 <small>v9</small></h1>
   <button class="iconbtn" id="btnPause" title="暫停">⏸</button>
   <button class="iconbtn" id="btnSound" title="音效">🔊</button>
   <button class="iconbtn" id="btnHelp" title="玩法">❓</button>
@@ -82,7 +82,7 @@ h1 small{color:#ffd54a;font-size:12px}
   <p>🏓 <b>擋板</b>：點台面左／右半邊、按下方按鈕，或鍵盤 Z／/、←／→。按擋板會輪換上方 <b>查克拉焰</b> 燈位（Lane Change）。</p>
   <p>🛤️ <b>左右內道 Inlane</b>：球會順左右通道滾到擋板上方；<b>長按抬著擋板</b>，球會停在擋板上休息（Cradle），放開讓它滾下、再按就打出去。球速已放慢，看清楚再打。</p>
   <p>🔥 <b>查克拉焰燈道</b>：查・克・拉・焰四字全亮，Bonus 倍率 +1（最高 ×5），掉球結算 Bonus。</p>
-  <p>🏯 <b>雙斜道 Ramp</b>：左邊屋頂瓦片高架斜道、右邊查克拉鋼絲斜道，球會真的爬上高架軌道再落回同側內道。左區裡 3 顆小手裏劍柱也會得分。</p>
+  <p>🏯 <b>雙斜道 Ramp</b>：左邊屋頂瓦片高架斜道、右邊查克拉鋼絲斜道，球要<b>對準入口、力道夠</b>才爬得上高架軌道；力道不足會爬到一半滑回來，過頂點才算成功，再落回同側內道。左區裡 3 顆小手裏劍柱也會得分。</p>
   <p>🎯 <b>苦無靶</b>：右側三靶全打下，重新點亮左側 Kickback 救球。</p>
   <p>🔒 <b>鎖球 Multiball</b>：中央 Saucer 鎖 2 顆球，第三顆觸發三球多球，斜道變 Jackpot。</p>
   <p>🥷 <b>忍者階級</b>：完成任務升階（下忍 → 中忍 → 上忍 → … → 火影），升上忍與高分有額外球。</p>
@@ -91,7 +91,7 @@ h1 small{color:#ffd54a;font-size:12px}
 </div></div>
 
 <div class="modal" id="settingsModal"><div class="card">
-  <h2>⚙️ 設定 <small style="color:#ffd54a">v8</small></h2>
+  <h2>⚙️ 設定 <small style="color:#ffd54a">v9</small></h2>
   <button id="setSound">🔊 音效：開</button>
   <button id="setRestart">🔄 重新開始</button>
   <a class="btn" href="../index.html">🏠 返回遊戲列表</a>
@@ -180,13 +180,46 @@ var RAMPS={
   L:{x:114,y:478,r:27,pts:[[114,478],[98,414],[84,340],[90,268],[124,228],[164,234],[184,282],[172,356],[140,438],[104,512],[88,558]],exitVX:0,exitVY:150},
   R:{x:278,y:478,r:27,pts:[[278,478],[302,414],[316,340],[310,268],[276,228],[236,234],[216,282],[228,356],[260,438],[288,512],[282,558]],exitVX:0,exitVY:150}
 };
+/* v9 斜道高度：入口/出口漸變坡面（smoothstep，兩端坡度為零、與台面平順銜接），
+   頂點在 t=0.42。爬升物理用能量判定：力道不足爬到一半滑回（rollback）。 */
+var RAMP_PEAK_T=0.42, RAMP_PEAK_Z=74, RAMP_GRAV=1500, RAMP_FRICTION=60;
+function smooth01(u){u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);}
+function rampHeight(t){
+  t=Math.max(0,Math.min(1,t));
+  return t<RAMP_PEAK_T ? RAMP_PEAK_Z*smooth01(t/RAMP_PEAK_T)
+                       : RAMP_PEAK_Z*(1-smooth01((t-RAMP_PEAK_T)/(1-RAMP_PEAK_T)));
+}
 function rampPoint(rp,t){
   var pts=rp.pts, n=pts.length-1, f=Math.min(0.9999,Math.max(0,t))*n, i=Math.floor(f), u=f-i;
   var p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(n,i+2)];
   function cr(a,b,c,d){return 0.5*((2*b)+(-a+c)*u+(2*a-5*b+4*c-d)*u*u+(-a+3*b-3*c+d)*u*u*u);}
-  return {x:cr(p0[0],p1[0],p2[0],p3[0]),y:cr(p0[1],p1[1],p2[1],p3[1]),
-          z:16+Math.sin(Math.min(1,t)*Math.PI)*58};
+  return {x:cr(p0[0],p1[0],p2[0],p3[0]),y:cr(p0[1],p1[1],p2[1],p3[1]),z:rampHeight(t)};
 }
+/* 弧長取樣表：爬升物理沿軌道弧長 s 運算（速度/重力分量/摩擦），不是固定時間走完 */
+function rampArc(rp){
+  if(rp._arc)return rp._arc;
+  var samples=[],total=0,prev=rampPoint(rp,0);
+  samples.push({t:0,s:0,x:prev.x,y:prev.y,z:prev.z});
+  for(var i=1;i<=240;i++){
+    var t=i/240,q=rampPoint(rp,t);
+    total+=Math.hypot(q.x-prev.x,q.y-prev.y);prev=q;
+    samples.push({t:t,s:total,x:q.x,y:q.y,z:q.z});
+  }
+  rp._arc={samples:samples,total:total};
+  return rp._arc;
+}
+function rampAtLength(rp,s){
+  var arc=rampArc(rp),sm=arc.samples;
+  s=Math.max(0,Math.min(arc.total,s));
+  var lo=0,hi=sm.length-1;
+  while(lo<hi){var mid=(lo+hi)>>1;if(sm[mid].s<s)lo=mid+1;else hi=mid;}
+  var b=sm[lo],a=sm[Math.max(0,lo-1)];
+  var span=(b.s-a.s)||1,u=(s-a.s)/span;
+  var x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,z=a.z+(b.z-a.z)*u,t=a.t+(b.t-a.t)*u;
+  var dx=b.x-a.x,dy=b.y-a.y,dl=Math.hypot(dx,dy)||1;
+  return {x:x,y:y,z:z,t:t,tx:dx/dl,ty:dy/dl,dzds:(b.z-a.z)/span};
+}
+function rampEntryTangent(rp){var q=rampAtLength(rp,6);return {tx:q.tx,ty:q.ty};}
 function makeFlipper(side){
   return side==='L'
     ? {side:'L',px:110,py:658,len:66,rest:0.50,active:-0.58,angle:0.50,omega:0,pressed:false}
@@ -376,13 +409,47 @@ function captureSaucer(s,b){
 
 function stepBall(s,b,dt){
   if(b.mode==='ramp'){
-    b.rampT+=dt/1.15;
-    var rp=RAMPS[b.rampId],p=rampPoint(rp,Math.min(1,b.rampT));
-    b.x=p.x;b.y=p.y;b.z=p.z;
-    if(b.rampT>=1){
-      b.mode='play';b.z=0;b.vx=rp.exitVX;b.vy=rp.exitVY;
-      b.cd['inlane']=s.time;
-      s.events.push({type:'rampExit',id:b.rampId});
+    /* v9 力道判定：沿軌道弧長運算，爬升被重力分量+摩擦減速；
+       力道不足速度歸零後往回滑（rollback）落回台面，不再碰到入口就吸進去走完。 */
+    var rp=RAMPS[b.rampId],arc=rampArc(rp);
+    var steps2=Math.max(1,Math.ceil(dt/0.0035)),h2=dt/steps2;
+    for(var kk=0;kk<steps2;kk++){
+      var cur=rampAtLength(rp,b.rampS);
+      var acc=-RAMP_GRAV*cur.dzds - RAMP_FRICTION*Math.sign(b.rampV||1);
+      b.rampV+=acc*h2;
+      b.rampS+=b.rampV*h2;
+      var q=rampAtLength(rp,b.rampS);
+      b.x=q.x;b.y=q.y;b.z=q.z;b.rampT=q.t;
+      b.vx=q.tx*b.rampV;b.vy=q.ty*b.rampV;
+      if(!b.rampScored&&q.t>=RAMP_PEAK_T){
+        /* 過頂點才算成功：給分/進度/Jackpot，滑回來的不算 */
+        b.rampScored=true;
+        progress(s,'ramp',1);s.bonusPool+=5000;
+        if(s.multiball){addScore(s,s.jackpot,'Jackpot');s.jackpot+=25000;
+          s.events.push({type:'jackpot',pts:s.jackpot});}
+        else addScore(s,30000,'斜道');
+        s.events.push({type:'ramp',id:b.rampId});
+      }
+      if(b.rampS<=0&&b.rampV<0){
+        /* 力道不足滑回入口：沿入口反方向落回台面，短暫冷卻防立刻再吸入 */
+        var et=rampEntryTangent(rp),out=Math.max(150,Math.min(420,-b.rampV));
+        b.mode='play';b.z=0;b.x=rp.x;b.y=rp.y+6;
+        b.vx=-et.tx*out;b.vy=-et.ty*out;
+        b.rampId=null;b.rampS=0;b.rampV=0;b.rampT=0;b.rampScored=false;
+        b.rampCdUntil=s.time+0.7;
+        s.events.push({type:'rampRollback',id:rp===RAMPS.L?'L':'R'});
+        return;
+      }
+      if(b.rampS>=arc.total){
+        var ex=rampAtLength(rp,arc.total);
+        var ev2=Math.max(190,Math.min(430,b.rampV));
+        b.mode='play';b.z=0;b.x=ex.x;b.y=ex.y;
+        b.vx=ex.tx*ev2;b.vy=ex.ty*ev2;
+        b.cd['inlane']=s.time;
+        b.rampId=null;b.rampS=0;b.rampV=0;b.rampT=0;b.rampScored=false;
+        s.events.push({type:'rampExit',id:rp===RAMPS.L?'L':'R'});
+        return;
+      }
     }
     return;
   }
@@ -511,16 +578,22 @@ function stepBall(s,b,dt){
       s.bonusPool+=3000;progress(s,'orbit',1);
       addScore(s,30000,'Orbit');s.events.push({type:'orbit'});
     }
-    // 斜道入口（球往上打進才進）
+    // 斜道入口 v9：不是碰到就吸進去——要沿入口方向進（方向對齊）、
+    // 橫向偏移在軌道寬內、沿軌速度達門檻才上軌；上軌後還要力道夠爬過頂點。
     ['L','R'].forEach(function(id){
       var r=RAMPS[id];
-      if(b.mode==='play'&&Math.hypot(b.x-r.x,b.y-r.y)<r.r&&b.vy<-60){
-        b.mode='ramp';b.rampId=id;b.rampT=0;
-        progress(s,'ramp',1);s.bonusPool+=5000;
-        if(s.multiball){addScore(s,s.jackpot,'Jackpot');s.jackpot+=25000;
-          s.events.push({type:'jackpot',pts:s.jackpot});}
-        else addScore(s,30000,'斜道');
-        s.events.push({type:'ramp',id:id});
+      if(b.mode!=='play'||s.time<(b.rampCdUntil||0))return;
+      var dx=b.x-r.x,dy=b.y-r.y;
+      if(Math.hypot(dx,dy)>r.r)return;
+      var et=rampEntryTangent(r);
+      var along=b.vx*et.tx+b.vy*et.ty;              // 沿入口方向的速度分量
+      var lateral=Math.abs(dx*(-et.ty)+dy*et.tx);   // 偏離入口中心線的距離
+      var spd=Math.hypot(b.vx,b.vy)||1;
+      if(along>=300&&along/spd>=0.72&&lateral<=19&&b.vy<-140){
+        b.mode='ramp';b.rampId=id;b.rampS=2;b.rampV=along;
+        b.rampT=0;b.rampScored=false;
+        var q0=rampAtLength(r,b.rampS);b.x=q0.x;b.y=q0.y;b.z=q0.z;
+        s.events.push({type:'rampEnter',id:id,speed:Math.round(along)});
       }
     });
     if(b.mode!=='play')return;
@@ -616,7 +689,7 @@ function step(s,dt){
 if(typeof module!=='undefined'&&module.exports){
   module.exports={newGame:newGame,step:step,launch:launch,setFlipper:setFlipper,
     nudge:nudge,WALLS:WALLS,BUMPERS:BUMPERS,LANES:LANES,RAMPS:RAMPS,SAUCER:SAUCER,
-    DROP_TARGETS:DROP_TARGETS,MINI_BUMPERS:MINI_BUMPERS,flipperTip:flipperTip,rampPoint:rampPoint,makeFlipper:makeFlipper,BALL_R:BALL_R,
+    DROP_TARGETS:DROP_TARGETS,MINI_BUMPERS:MINI_BUMPERS,flipperTip:flipperTip,rampPoint:rampPoint,rampArc:rampArc,rampAtLength:rampAtLength,rampHeight:rampHeight,makeFlipper:makeFlipper,BALL_R:BALL_R,
     RANKS:RANKS,MISSIONS:MISSIONS,mission:mission,missionNeed:missionNeed};
 }
 
@@ -852,6 +925,9 @@ WALLS.forEach(function(w){
   /* 支柱：每段中點一根圓柱撐到台面（細長圓柱，非方體） */
   var mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
   addMesh(new THREE.CylinderGeometry(0.04,0.055,h,10),MAT.chrome,mx,h/2,mz);
+  addMesh(new THREE.CylinderGeometry(0.11,0.14,0.05,14),MAT.darkMetal,mx,0.025,mz); /* 支柱底座 */
+  var collar=addMesh(new THREE.TorusGeometry(0.065,0.022,8,16),MAT.gold,mx,0.07,mz);
+  collar.rotation.x=Math.PI/2;
   /* 圓角接頭：端點圓球，去重 */
   [[w.x1,w.y1,a],[w.x2,w.y2,b]].forEach(function(e){
     var key=e[0]+','+e[1]+','+h;
@@ -899,6 +975,8 @@ var capTex=starCapTexture();
 function makeBumper(x,y,s,ringColor){
   var q=W(x,y),grp=new THREE.Group();grp.position.set(q.x,0,q.z);table.add(grp);
   addMesh(new THREE.CylinderGeometry(0.56*s,0.72*s,0.17,28),MAT.darkMetal,0,0.085,0,grp);
+  var baseCollar=addMesh(new THREE.TorusGeometry(0.68*s,0.045*s,10,30),MAT.gold,0,0.045,0,grp);
+  baseCollar.rotation.x=Math.PI/2; /* 底座收邊，與台面平順銜接 */
   addMesh(new THREE.CylinderGeometry(0.47*s,0.52*s,0.34,28),MAT.white,0,0.33,0,grp);
   var ringMat=std(ringColor,0.5,0.05,ringColor,0.65);
   var ring=addMesh(new THREE.TorusGeometry(0.5*s,0.115*s,14,34),ringMat,0,0.36,0,grp);
@@ -967,6 +1045,20 @@ function tube(pts,radius,mat){
   var curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.08); /* v8 低張力平滑，不扭曲 */
   return addMesh(new THREE.TubeGeometry(curve,90,radius,10,false),mat,0,0,0);
 }
+function railWithLanding(pts,off,up){
+  /* 護欄兩端延伸落地：入口端往來球方向、出口端往 inlane 方向漸降到台面 */
+  var rail=offsetPts(pts,off,up);
+  function ext(a,b,dist){
+    var dx=a.x-b.x,dz=a.z-b.z,l=Math.hypot(dx,dz)||1;
+    return new THREE.Vector3(a.x+dx/l*dist,0.06,a.z+dz/l*dist);
+  }
+  var head=ext(rail[0],rail[3],1.15),tail=ext(rail[rail.length-1],rail[rail.length-4],0.95);
+  [head,tail].forEach(function(e){
+    addMesh(new THREE.SphereGeometry(0.065,14,10),MAT.gold,e.x,e.y,e.z);
+    addMesh(new THREE.CylinderGeometry(0.1,0.13,0.05,14),MAT.darkMetal,e.x,0.025,e.z);
+  });
+  return [head].concat(rail,[tail]);
+}
 function roofTileTexture(){
   /* 屋頂瓦片：一排排弧形瓦 + 橘紅漸層 + 苔痕 */
   var c=document.createElement('canvas');c.width=256;c.height=256;
@@ -986,6 +1078,53 @@ function roofTileTexture(){
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2,10);
   if('colorSpace' in tex)tex.colorSpace=THREE.SRGBColorSpace;
   return tex;
+}
+/* v9 入口/出口漸變坡面：與軌道同寬同材質的坡板平貼台面延伸，
+   兩側護欄連續落地銜接漏斗牆，不再懸空/斷開/穿插。 */
+function rampApron(id,atStart){
+  var rp=RAMPS[id],arc=rampArc(rp);
+  var q=atStart?rampAtLength(rp,0):rampAtLength(rp,arc.total);
+  var dir=atStart?-1:1, pts=[];
+  for(var i=0;i<=10;i++){
+    var u=i/10, d=dir*(1-u)*58; /* 從台面遠端漸進到軌道端 */
+    var px=q.x+q.tx*d, py=q.y+q.ty*d;
+    var wdt=0.52-0.18*u;        /* 寬度由外而內收束到軌道寬 */
+    var z=(atStart?0:0)+Math.sin(u*Math.PI*0.5)*0; /* 貼台面，高度由軌道端自然接續 */
+    pts.push({x:px,y:py,w:wdt});
+  }
+  if(!atStart)pts.reverse();
+  var pos=[],idx=[],uv=[];
+  pts.forEach(function(pt,i){
+    var a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
+    var dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;
+    var L=W(pt.x+nx*pt.w*50,pt.y+ny*pt.w*50,2),R=W(pt.x-nx*pt.w*50,pt.y-ny*pt.w*50,2);
+    pos.push(L.x,0.035,L.z, R.x,0.035,R.z, L.x,-0.05,L.z, R.x,-0.05,R.z);
+    uv.push(0,i/10,1,i/10,0,i/10,1,i/10);
+    if(i<pts.length-1){var k=i*4;
+      idx.push(k,k+4,k+1, k+1,k+4,k+5, k,k+2,k+4, k+2,k+6,k+4, k+1,k+5,k+3, k+3,k+5,k+7);}
+  });
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  var mat=id==='L'
+    ? new THREE.MeshStandardMaterial({map:roofTileTexture(),roughness:0.5,metalness:0.12,side:THREE.DoubleSide})
+    : std(0x1565c0,0.35,0.55,0x0d47a1,0.55);
+  addMesh(geo,mat,0,0,0);
+  /* 坡面兩側護欄：圓管沿坡面邊緣，兩端落地圓球收頭，銜接漏斗牆與軌道護欄 */
+  [-1,1].forEach(function(side){
+    var rail=pts.map(function(pt,i){
+      var a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
+      var dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;
+      var q2=W(pt.x+(-dy/l)*side*pt.w*50,pt.y+(dx/l)*side*pt.w*50);
+      q2.y=0.1+0.14*(i/(pts.length-1));
+      return q2;
+    });
+    tube(rail,0.04,MAT.chrome);
+    [rail[0],rail[rail.length-1]].forEach(function(e2){
+      addMesh(new THREE.SphereGeometry(0.06,14,10),MAT.gold,e2.x,e2.y,e2.z);
+    });
+  });
 }
 function buildRamp(id){
   var pts=rampCurve(id);
@@ -1007,15 +1146,15 @@ function buildRamp(id){
     geo.setIndex(idx);geo.computeVertexNormals();
     var ribbon=addMesh(geo,new THREE.MeshStandardMaterial({map:roofTileTexture(),roughness:0.5,metalness:0.12,
       emissive:0x2a1402,emissiveIntensity:0.5,side:THREE.DoubleSide}),0,0,0);
-    tube(offsetPts(pts,-0.36,0.17),0.045,MAT.chrome);
-    tube(offsetPts(pts,0.36,0.17),0.045,MAT.chrome);
+    tube(railWithLanding(pts,-0.36,0.17),0.045,MAT.chrome);
+    tube(railWithLanding(pts,0.36,0.17),0.045,MAT.chrome);
     tube(offsetPts(pts,0,0.02),0.03,std(0xffd54a,0.3,0.2,0xffaa00,0.9));
   }else{
     /* 右側鋼絲 wireform 斜道：雙軌 + 橫桿，球在鋼絲上滾 */
     tube(offsetPts(pts,-0.3,0),0.05,MAT.pinkWire);
     tube(offsetPts(pts,0.3,0),0.05,MAT.pinkWire);
-    tube(offsetPts(pts,-0.38,0.2),0.035,MAT.chrome);
-    tube(offsetPts(pts,0.38,0.2),0.035,MAT.chrome);
+    tube(railWithLanding(pts,-0.38,0.2),0.035,MAT.chrome);
+    tube(railWithLanding(pts,0.38,0.2),0.035,MAT.chrome);
     for(var j=2;j<pts.length-2;j+=3){
       var l=offsetPts([pts[j]],0,0)[0];
       var a2=pts[j-1],b2=pts[j+1],dx=b2.x-a2.x,dz=b2.z-a2.z,ll=Math.hypot(dx,dz)||1;
@@ -1026,24 +1165,29 @@ function buildRamp(id){
     }
   }
   /* 支柱：從台面撐到軌道，高度一目了然 */
-  [0.14,0.3,0.46,0.62,0.78,0.9].forEach(function(t,ci){
+  [0.1,0.22,0.34,0.46,0.58,0.7,0.82,0.92].forEach(function(t){
     var i=Math.floor(t*(pts.length-1)),p=pts[i];
-    if(p.y<0.35)return;
-    var side=ci%2?0.3:-0.3;
+    if(p.y<0.22)return;
     var a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
     var dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;
-    var px=p.x+(-dz/l)*side,pz=p.z+(dx/l)*side;
-    addMesh(new THREE.CylinderGeometry(0.055,0.07,p.y,12),MAT.steel,px,p.y/2,pz);
-    addMesh(new THREE.CylinderGeometry(0.16,0.19,0.07,16),MAT.darkMetal,px,0.035,pz);
+    /* 支柱在軌道正下方，頂部鞍座橫桿托住軌道兩側護欄，底部底座+金環收邊 */
+    var topY=Math.max(0.12,p.y-0.13);
+    addMesh(new THREE.CylinderGeometry(0.055,0.075,topY,12),MAT.steel,p.x,topY/2,p.z);
+    var saddle=addMesh(new THREE.CylinderGeometry(0.05,0.05,0.82,10),MAT.chrome,p.x,topY,p.z);
+    saddle.rotation.z=Math.PI/2;saddle.rotation.y=-Math.atan2(dz,dx)+Math.PI/2;
+    addMesh(new THREE.SphereGeometry(0.075,14,10),MAT.gold,p.x,topY,p.z);
+    addMesh(new THREE.CylinderGeometry(0.17,0.21,0.07,18),MAT.darkMetal,p.x,0.035,p.z);
+    var bc=addMesh(new THREE.TorusGeometry(0.15,0.028,8,20),MAT.gold,p.x,0.08,p.z);
+    bc.rotation.x=Math.PI/2;
   });
-  /* 入口斜板 */
+  /* 入口/出口漸變坡面銜接台面與 inlane */
+  rampApron(id,true);rampApron(id,false);
+  /* 入口鳥居拱門：柱腳底座 + 拱端圓球接頭，與柱身連續銜接 */
   var rp=RAMPS[id],e=W(rp.x,rp.y);
-  var flap=addMesh(new THREE.BoxGeometry(0.72,0.07,1.05),
-    isL?MAT.purple:MAT.pinkWire,e.x,0.22,e.z+0.42);
-  flap.rotation.x=0.42;
-  /* 入口拱門燈 */
   [-0.42,0.42].forEach(function(off){
-    addMesh(new THREE.CylinderGeometry(0.05,0.05,0.85,10),MAT.chrome,e.x+off,0.42,e.z+0.1);
+    addMesh(new THREE.CylinderGeometry(0.05,0.06,0.85,10),MAT.chrome,e.x+off,0.42,e.z+0.1);
+    addMesh(new THREE.CylinderGeometry(0.12,0.15,0.06,14),MAT.darkMetal,e.x+off,0.03,e.z+0.1);
+    addMesh(new THREE.SphereGeometry(0.075,14,10),MAT.gold,e.x+off,0.85,e.z+0.1);
   });
   var arch=addMesh(new THREE.TorusGeometry(0.42,0.05,10,24,Math.PI),
     std(0xff7a1a,0.3,0.4,0xff5500,1.15),e.x,0.85,e.z+0.1); /* 鳥居拱門 */
@@ -1471,6 +1615,8 @@ function handleEvents(){
         spawnFloater(DROP_TARGETS[ev.index].x-16,DROP_TARGETS[ev.index].y-24,'10,000','#ffcdd2');break;
       case 'dropBank':banner('🎯 苦無靶全倒','KICKBACK 重新點亮');buzz([35,35,55]);break;
       case 'standup':tone(980,760,0.1,'triangle',0.09);break;
+      case 'rampRollback':tone(620,240,0.35,'sine',0.08);buzz(16);
+        banner('💨 力道不足','爬到一半滑回來了');break;
       case 'inlane':tone(740,740,0.09,'sine',0.06);break;
       case 'cradle':tone(520,660,0.12,'sine',0.06);break;
       case 'kickback':tone(300,900,0.22,'sawtooth',0.08);banner('🟢 KICKBACK！','救回來了');buzz(45);
